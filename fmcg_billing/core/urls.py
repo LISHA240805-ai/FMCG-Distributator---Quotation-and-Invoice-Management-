@@ -48,9 +48,8 @@ urlpatterns = [
 
     path("", v.home_or_portal, name="dashboard"),
 
-    # Profile & Theme
+    # Profile
     path("profile/", v.profile_view, name="profile"),
-    path("profile/theme/", v.theme_settings_view, name="theme_settings"),
     path("profile/sessions/<int:pk>/revoke/", v.session_revoke_view, name="session_revoke"),
 
     # Customers

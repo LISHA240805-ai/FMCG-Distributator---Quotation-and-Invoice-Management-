@@ -1,6 +1,6 @@
 # FMCG Distributor Management PWA (Django)
 
-Responsive, mobile-first Django PWA for FMCG distributors and wholesalers featuring a **Blue + Teal** design system (`#12304A` / `#0891B2` / `#14B8A6`), customizable per-user themes (Light / Dark / System + 5 accent themes), Distributor onboarding & authentication security, quotations with live preview and revisions, one-click conversion to GST invoices, atomic stock deduction with an immutable stock movement register, customer-specific pricing, payments & bill-wise ageing, Chart.js analytics, and audit logs.
+Responsive, mobile-first Django PWA for FMCG distributors and wholesalers featuring a **Blue + Teal** design system (`#12304A` / `#0891B2` / `#14B8A6`), Distributor onboarding & authentication security, quotations with live preview and revisions, one-click conversion to GST invoices, atomic stock deduction with an immutable stock movement register, customer-specific pricing, payments & bill-wise ageing, Chart.js analytics, and audit logs.
 
 Stack: Django 5, PostgreSQL (SQLite locally), Bootstrap 5, Chart.js, vanilla JS, xhtml2pdf, WhiteNoise, Gunicorn.
 
@@ -28,7 +28,7 @@ python manage.py test core
 
 Covers:
 - **Authentication & Distributor Onboarding:** Email/username login, login throttling, Remember Me, Distributor registration (`/distributor/register/` with 12-char password policy & pending admin approval), email verification (`/account/activate/...`), password reset (`/password-reset/`), and Admin approval/rejection.
-- **Profile, Theme & Audit:** Profile updates, per-user Light/Dark/System & accent theme persistence and isolation across accounts, immutable `AuditLog` entries, invoice cancellation (stock restore), and payment reversal.
+- **Profile & Audit:** Profile updates, preservation of saved per-user appearance preferences, immutable `AuditLog` entries, invoice cancellation (stock restore), and payment reversal.
 - **Business & GST Workflows:** Decimal calculation rules, CGST/SGST vs IGST splitting, amount in words, quotation revisions, atomic invoice stock deduction & rollback on shortage, immutable stock movement ledger (`Stock In`, `Stock Out`, `Sale`), payment status/overpayment/overdue logic, CSV product import, and role-based permissions.
 
 ## Responsive & PWA experience

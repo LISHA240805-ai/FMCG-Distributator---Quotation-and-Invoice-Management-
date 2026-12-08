@@ -16,7 +16,6 @@ from .models import (
     Payment,
     Product,
     Quotation,
-    UserProfile,
 )
 
 User = get_user_model()
@@ -479,12 +478,6 @@ class DistributorProfileEditForm(StyledForm):
         if data.get("gst_status") == "registered" and not data.get("gstin"):
             self.add_error("gstin", "GSTIN is required when GST status is Registered.")
         return data
-
-
-class ThemePreferenceForm(StyledModelForm):
-    class Meta:
-        model = UserProfile
-        fields = ["theme_mode", "accent_theme"]
 
 
 class StyledPasswordChangeForm(PasswordChangeForm):

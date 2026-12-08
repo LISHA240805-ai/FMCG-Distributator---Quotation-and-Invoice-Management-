@@ -100,10 +100,6 @@
           <span class="side-link-main"><i class="bi bi-person-circle"></i><span>My Profile</span></span>
         </a>
         {% endif %}
-        <a href="{% url 'theme_settings' %}" class="side-link {% if '/profile/theme' in p %}active{% endif %}">
-          <span class="side-link-main"><i class="bi bi-palette"></i><span>Theme Settings</span></span>
-        </a>
-
         {% if user.is_staff or user.is_superuser %}
         <div class="nav-group-label">Administration</div>
         <a href="{% url 'user_list' %}" class="side-link {% if '/users' in p %}active{% endif %}">

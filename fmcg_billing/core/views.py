@@ -47,7 +47,6 @@ from .forms import (
     StockInForm,
     StockOutForm,
     StyledPasswordChangeForm,
-    ThemePreferenceForm,
     UserManageForm,
 )
 from .models import (
@@ -565,32 +564,6 @@ def session_revoke_view(request, pk):
     s.delete()
     messages.success(request, "Session logged out.")
     return redirect("profile")
-
-
-def theme_settings_view(request):
-    profile = UserProfile.for_user(request.user)
-    if request.method == "POST":
-        if request.POST.get("reset") == "1":
-            profile.theme_mode = UserProfile.THEME_LIGHT
-            profile.accent_theme = UserProfile.ACCENT_BLUE_TEAL
-            profile.save(update_fields=["theme_mode", "accent_theme"])
-            services.log_audit(request.user, "theme_reset", "Reset appearance preferences to Blue + Teal Light", request=request)
-            messages.success(request, "Theme reset to default Blue + Teal Light Mode.")
-            return redirect("theme_settings")
-        form = ThemePreferenceForm(request.POST, instance=profile)
-        if form.is_valid():
-            form.save()
-            services.log_audit(
-                request.user,
-                "theme_updated",
-                f"Updated appearance to {profile.get_theme_mode_display()} / {profile.get_accent_theme_display()}",
-                request=request,
-            )
-            messages.success(request, "Appearance preferences saved.")
-            return redirect("theme_settings")
-    else:
-        form = ThemePreferenceForm(instance=profile)
-    return render(request, "core/theme_settings.html", {"form": form, "profile": profile})
 
 
 # ---------------------------------------------------------------- customers

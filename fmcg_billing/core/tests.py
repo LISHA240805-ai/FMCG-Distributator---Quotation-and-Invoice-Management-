@@ -526,19 +526,22 @@ class DistributorAuthAndThemeTests(Base):
         self.assertNotContains(page, "Cauvery Wholesale Traders")
         self.assertNotContains(page, "Karthik Sundaram")
 
-    def test_theme_persistence_and_per_user_isolation(self):
-        self.client.login(username="u", password="p")
-        r = self.client.post("/profile/theme/", {"theme_mode": "dark", "accent_theme": "indigo"})
-        self.assertEqual(r.status_code, 302)
-        self.client.logout()
+    def test_theme_settings_page_is_removed_and_saved_preferences_are_preserved(self):
+        profile = UserProfile.for_user(self.user)
+        profile.theme_mode = "dark"
+        profile.accent_theme = "indigo"
+        profile.save(update_fields=["theme_mode", "accent_theme"])
 
-        # Re-login as user 'u' preserves dark + indigo
         self.client.login(username="u", password="p")
+        self.assertEqual(self.client.get("/profile/theme/").status_code, 404)
         page_u = self.client.get("/")
         self.assertContains(page_u, 'data-theme="dark" data-accent="indigo"')
-        self.client.logout()
+        self.assertNotContains(page_u, "Theme Settings")
+        profile_page = self.client.get("/profile/")
+        self.assertEqual(profile_page.status_code, 200)
+        self.assertNotContains(profile_page, "Theme Settings")
 
-        # Admin 'adm' still sees default light + blue_teal
+        self.client.logout()
         self.client.login(username="adm", password="p")
         page_adm = self.client.get("/")
         self.assertContains(page_adm, 'data-theme="light" data-accent="blue_teal"')
