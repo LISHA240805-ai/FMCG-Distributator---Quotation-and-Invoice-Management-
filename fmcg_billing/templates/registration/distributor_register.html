@@ -1,0 +1,211 @@
+{% extends "registration/portal_base.html" %}
+{% block title %}Distributor Registration{% endblock %}
+{% block portal_width %}portal-container-wide{% endblock %}
+{% block portal_content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <a href="{% url 'account_portal' %}" class="small text-decoration-none fw-semibold">
+    <i class="bi bi-arrow-left"></i> Back to Account Portal
+  </a>
+  <a href="{% url 'distributor_login' %}" class="small text-decoration-none fw-semibold">
+    Already registered? Sign In &rarr;
+  </a>
+</div>
+
+<div class="portal-auth-card portal-auth-card-wide">
+  <div class="mb-3">
+    <span class="badge badge-soft-teal mb-1">Distributor (Owner) Onboarding</span>
+    <h1 class="h4 fw-bold mb-1">Register Your Business</h1>
+    <p class="small text-muted mb-0">
+      A unique Distributor ID will be generated automatically upon submission so you can sign in right away.
+    </p>
+  </div>
+
+  <form method="post" enctype="multipart/form-data" id="dist-reg-form" novalidate>
+    {% csrf_token %}
+    {% for err in form.non_field_errors %}
+      <div class="alert alert-danger py-2 small">{{ err }}</div>
+    {% endfor %}
+
+    <div class="auth-section-title">1. Business Details</div>
+    <div class="row g-2 mb-3">
+      <div class="col-12 col-md-7">
+        <label class="form-label" for="{{ form.business_name.id_for_label }}">{{ form.business_name.label }} *</label>
+        {{ form.business_name }}
+        {% for e in form.business_name.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+      </div>
+      <div class="col-12 col-md-5">
+        <label class="form-label" for="{{ form.business_type.id_for_label }}">{{ form.business_type.label }} *</label>
+        {{ form.business_type }}
+      </div>
+      <div class="col-12 col-md-4">
+        <label class="form-label" for="{{ form.gst_status.id_for_label }}">{{ form.gst_status.label }} *</label>
+        {{ form.gst_status }}
+      </div>
+      <div class="col-6 col-md-4">
+        <label class="form-label" for="{{ form.gstin.id_for_label }}">{{ form.gstin.label }}</label>
+        {{ form.gstin }}
+        {% for e in form.gstin.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+      </div>
+      <div class="col-6 col-md-4">
+        <label class="form-label" for="{{ form.pan.id_for_label }}">{{ form.pan.label }}</label>
+        {{ form.pan }}
+      </div>
+      <div class="col-12 col-md-6">
+        <label class="form-label" for="{{ form.business_email.id_for_label }}">{{ form.business_email.label }} *</label>
+        {{ form.business_email }}
+        {% for e in form.business_email.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+      </div>
+      <div class="col-12 col-md-6">
+        <label class="form-label" for="{{ form.business_mobile.id_for_label }}">{{ form.business_mobile.label }} *</label>
+        {{ form.business_mobile }}
+        {% for e in form.business_mobile.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+      </div>
+      <div class="col-12">
+        <label class="form-label" for="{{ form.business_address.id_for_label }}">{{ form.business_address.label }} *</label>
+        {{ form.business_address }}
+        {% for e in form.business_address.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+      </div>
+      <div class="col-6 col-md-3">
+        <label class="form-label" for="{{ form.state.id_for_label }}">{{ form.state.label }} *</label>
+        {{ form.state }}
+        {% for e in form.state.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+      </div>
+      <div class="col-6 col-md-3">
+        <label class="form-label" for="{{ form.district.id_for_label }}">{{ form.district.label }} *</label>
+        {{ form.district }}
+        {% for e in form.district.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+      </div>
+      <div class="col-6 col-md-3">
+        <label class="form-label" for="{{ form.city.id_for_label }}">{{ form.city.label }} *</label>
+        {{ form.city }}
+        {% for e in form.city.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+      </div>
+      <div class="col-6 col-md-3">
+        <label class="form-label" for="{{ form.pin_code.id_for_label }}">{{ form.pin_code.label }} *</label>
+        {{ form.pin_code }}
+        {% for e in form.pin_code.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+      </div>
+      <div class="col-12">
+        <label class="form-label" for="{{ form.logo.id_for_label }}">{{ form.logo.label }}</label>
+        {{ form.logo }}
+      </div>
+    </div>
+
+    <div class="auth-section-title">2. Owner Details &amp; Security</div>
+    <div class="row g-2 mb-3">
+      <div class="col-12 col-md-6">
+        <label class="form-label" for="{{ form.owner_name.id_for_label }}">{{ form.owner_name.label }} *</label>
+        {{ form.owner_name }}
+        {% for e in form.owner_name.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+      </div>
+      <div class="col-12 col-md-6">
+        <label class="form-label" for="{{ form.owner_mobile.id_for_label }}">{{ form.owner_mobile.label }} *</label>
+        {{ form.owner_mobile }}
+        {% for e in form.owner_mobile.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+      </div>
+      <div class="col-12 col-md-6">
+        <label class="form-label" for="{{ form.owner_email.id_for_label }}">{{ form.owner_email.label }} *</label>
+        {{ form.owner_email }}
+        {% for e in form.owner_email.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+      </div>
+      <div class="col-12 col-md-6">
+        <label class="form-label" for="{{ form.username.id_for_label }}">{{ form.username.label }} *</label>
+        {{ form.username }}
+        {% for e in form.username.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+      </div>
+      <div class="col-12 col-md-6">
+        <label class="form-label" for="{{ form.password.id_for_label }}">{{ form.password.label }} *</label>
+        <div class="input-group">
+          {{ form.password }}
+          <button type="button" class="btn btn-outline-secondary" data-toggle-pw="{{ form.password.id_for_label }}" aria-label="Show password"><i class="bi bi-eye"></i></button>
+        </div>
+        <div class="progress mt-2" style="height: 6px;">
+          <div id="pw-strength-bar" class="progress-bar" role="progressbar" style="width: 0%;"></div>
+        </div>
+        <div id="pw-strength-text" class="small text-muted mt-1">Minimum 12 characters with mixed letters, numbers, and symbols.</div>
+        {% for e in form.password.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+      </div>
+      <div class="col-12 col-md-6">
+        <label class="form-label" for="{{ form.confirm_password.id_for_label }}">{{ form.confirm_password.label }} *</label>
+        <div class="input-group">
+          {{ form.confirm_password }}
+          <button type="button" class="btn btn-outline-secondary" data-toggle-pw="{{ form.confirm_password.id_for_label }}" aria-label="Show confirm password"><i class="bi bi-eye"></i></button>
+        </div>
+        <div id="pw-match-text" class="small mt-1"></div>
+        {% for e in form.confirm_password.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+      </div>
+    </div>
+
+    <button type="submit" class="btn btn-primary btn-lg w-100" id="reg-submit-btn">
+      <i class="bi bi-building-check"></i> Submit Distributor Registration
+    </button>
+  </form>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  document.querySelectorAll("[data-toggle-pw]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var inp = document.getElementById(btn.getAttribute("data-toggle-pw"));
+      if (!inp) return;
+      var show = inp.type === "password";
+      inp.type = show ? "text" : "password";
+      btn.innerHTML = show ? '<i class="bi bi-eye-slash"></i>' : '<i class="bi bi-eye"></i>';
+    });
+  });
+
+  var pw = document.getElementById("{{ form.password.id_for_label }}");
+  var cpw = document.getElementById("{{ form.confirm_password.id_for_label }}");
+  var bar = document.getElementById("pw-strength-bar");
+  var txt = document.getElementById("pw-strength-text");
+  var mtxt = document.getElementById("pw-match-text");
+
+  function checkStrength() {
+    if (!pw || !bar || !txt) return;
+    var v = pw.value || "";
+    var score = 0;
+    if (v.length >= 12) score += 2;
+    else if (v.length >= 8) score += 1;
+    if (/[A-Z]/.test(v) && /[a-z]/.test(v)) score += 1;
+    if (/\d/.test(v)) score += 1;
+    if (/[^A-Za-z0-9]/.test(v)) score += 1;
+    var pct = Math.min(100, score * 20);
+    bar.style.width = pct + "%";
+    if (!v) {
+      bar.className = "progress-bar";
+      txt.textContent = "Minimum 12 characters with mixed letters, numbers, and symbols.";
+      txt.className = "small text-muted mt-1";
+    } else if (v.length < 12) {
+      bar.className = "progress-bar bg-danger";
+      txt.textContent = "Too short (" + v.length + "/12 characters minimum).";
+      txt.className = "small text-danger mt-1";
+    } else if (score <= 3) {
+      bar.className = "progress-bar bg-warning";
+      txt.textContent = "Moderate strength — add numbers or symbols.";
+      txt.className = "small text-warn mt-1";
+    } else {
+      bar.className = "progress-bar bg-success";
+      txt.textContent = "Strong password.";
+      txt.className = "small text-success mt-1";
+    }
+    checkMatch();
+  }
+
+  function checkMatch() {
+    if (!pw || !cpw || !mtxt) return;
+    if (!cpw.value) { mtxt.textContent = ""; return; }
+    if (pw.value === cpw.value) {
+      mtxt.textContent = "Passwords match.";
+      mtxt.className = "small text-success mt-1";
+    } else {
+      mtxt.textContent = "Passwords do not match.";
+      mtxt.className = "small text-danger mt-1";
+    }
+  }
+
+  if (pw) pw.addEventListener("input", checkStrength);
+  if (cpw) cpw.addEventListener("input", checkMatch);
+})();
+</script>
+{% endblock %}

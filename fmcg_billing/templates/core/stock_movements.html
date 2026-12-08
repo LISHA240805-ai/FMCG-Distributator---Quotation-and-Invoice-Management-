@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Stock Movement History{% endblock %}
+{% block heading %}Stock Movement History{% endblock %}
+{% block content %}
+<!-- Screenshot 3 inspired header -->
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Digital Stock Movement Register</h1>
+    <p class="page-subtitle">Immutable audit ledger of every Stock In, Stock Out, Sale deduction, and Adjustment.</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-outline-success" href="{% url 'stock_movement_export' %}?{{ qs }}"><i class="bi bi-download"></i> Export CSV</a>
+    <a class="btn btn-primary" href="{% url 'stock_in' %}"><i class="bi bi-box-arrow-in-down"></i> Stock In</a>
+    <a class="btn btn-outline-secondary" href="{% url 'stock_out' %}"><i class="bi bi-box-arrow-up"></i> Stock Out</a>
+  </div>
+</div>
+
+<!-- Filter Card (collapsible toggle on mobile, always open on desktop) -->
+<div class="panel mb-3">
+  <div class="d-flex justify-content-between align-items-center d-md-none mb-2">
+    <span class="fw-semibold small">Search &amp; Filters</span>
+    <button class="btn btn-outline-secondary btn-sm" type="button" data-bs-toggle="collapse" data-bs-target="#stockFilters" aria-expanded="true">
+      <i class="bi bi-funnel"></i> Toggle Filters
+    </button>
+  </div>
+
+  <div class="collapse show d-md-block" id="stockFilters">
+    <form class="row g-2 align-items-end" method="get">
+      <div class="col-12 col-md-4 col-lg-3">
+        <label class="form-label">Search product, SKU or ref</label>
+        <input class="form-control" type="search" name="q" value="{{ q }}" placeholder="Product, SKU, STK-...">
+      </div>
+      <div class="col-6 col-md-3 col-lg-2">
+        <label class="form-label">Category</label>
+        <select class="form-select" name="category">
+          <option value="">All Categories</option>
+          {% for c in categories %}<option value="{{ c }}" {% if cat == c %}selected{% endif %}>{{ c }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-6 col-md-3 col-lg-2">
+        <label class="form-label">Movement Type</label>
+        <select class="form-select" name="type">
+          <option value="">All Movements</option>
+          {% for key, label in movement_types %}
+            <option value="{{ key }}" {% if mtype == key %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-6 col-md-3 col-lg-2">
+        <label class="form-label">From</label>
+        <input class="form-control" type="date" name="from" value="{{ from_str }}">
+      </div>
+      <div class="col-6 col-md-3 col-lg-2">
+        <label class="form-label">To</label>
+        <input class="form-control" type="date" name="to" value="{{ to_str }}">
+      </div>
+      <div class="col-12 col-md-2 col-lg-1 d-grid">
+        <button class="btn btn-primary">Go</button>
+      </div>
+    </form>
+  </div>
+  <div class="small text-muted mt-2">Showing {{ filtered_count }} of {{ total_all }} immutable stock movements.</div>
+</div>
+
+<!-- Desktop Table -->
+<div class="desktop-table-wrap panel p-0 overflow-hidden">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle">
+      <thead>
+        <tr>
+          <th>Transaction ID</th>
+          <th>Date &amp; Time</th>
+          <th>Product</th>
+          <th>SKU</th>
+          <th>Type</th>
+          <th class="text-end">Added</th>
+          <th class="text-end">Removed</th>
+          <th class="text-end">Prev Bal</th>
+          <th class="text-end">New Bal</th>
+          <th>Reference</th>
+          <th>Customer / Supplier</th>
+          <th>User</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for m in page %}
+        <tr>
+          <td class="fw-semibold num">{{ m.transaction_id }}</td>
+          <td class="small text-muted num">{{ m.created_at|date:"d M Y H:i" }}</td>
+          <td><a class="fw-semibold text-decoration-none" href="{% url 'product_detail' m.product.pk %}">{{ m.product.name }}</a></td>
+          <td class="small">{{ m.product.sku }}</td>
+          <td><span class="badge text-bg-{{ m.movement_type|badge }}">{{ m.get_movement_type_display }}</span></td>
+          <td class="text-end num text-success fw-semibold">{% if m.qty_added > 0 %}+{{ m.qty_added|num }}{% else %}—{% endif %}</td>
+          <td class="text-end num text-danger fw-semibold">{% if m.qty_removed > 0 %}-{{ m.qty_removed|num }}{% else %}—{% endif %}</td>
+          <td class="text-end num">{{ m.prev_balance|num }}</td>
+          <td class="text-end num fw-semibold">{{ m.new_balance|num }}</td>
+          <td class="small">{{ m.reference|default:"—" }}</td>
+          <td class="small">{{ m.party_name|default:"—" }}</td>
+          <td class="small text-muted">{{ m.created_by.username|default:"system" }}</td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="12" class="text-center py-5 text-muted">
+            <div class="fs-2 mb-2"><i class="bi bi-journal-x"></i></div>
+            No stock movements match your filters.
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Mobile Cards -->
+<div class="mobile-cards-wrap">
+  {% for m in page %}
+  <div class="m-card">
+    <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+      <div>
+        <div class="fw-semibold">{{ m.product.name }}</div>
+        <div class="small text-muted">{{ m.product.sku }} · {{ m.transaction_id }}</div>
+      </div>
+      <span class="badge text-bg-{{ m.movement_type|badge }}">{{ m.get_movement_type_display }}</span>
+    </div>
+    <div class="row g-2 small mt-1 pt-2 border-top">
+      <div class="col-4">
+        <div class="text-muted">Change</div>
+        {% if m.qty_added > 0 %}<div class="fw-bold text-success num">+{{ m.qty_added|num }}</div>{% endif %}
+        {% if m.qty_removed > 0 %}<div class="fw-bold text-danger num">-{{ m.qty_removed|num }}</div>{% endif %}
+      </div>
+      <div class="col-4">
+        <div class="text-muted">Prev &rarr; New</div>
+        <div class="fw-semibold num">{{ m.prev_balance|num }} &rarr; {{ m.new_balance|num }}</div>
+      </div>
+      <div class="col-4 text-end">
+        <div class="text-muted">Reference</div>
+        <div class="fw-semibold">{{ m.reference|default:"—" }}</div>
+      </div>
+    </div>
+    <div class="d-flex justify-content-between small text-muted mt-2">
+      <span>{{ m.created_at|date:"d M Y H:i" }}</span>
+      <span>{{ m.party_name|default:m.created_by.username|default:"" }}</span>
+    </div>
+  </div>
+  {% empty %}
+  <div class="empty">No stock movements match your filters.</div>
+  {% endfor %}
+</div>
+
+{% include "core/_pager.html" %}
+{% endblock %}

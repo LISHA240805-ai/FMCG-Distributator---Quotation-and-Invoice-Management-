@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Quotations{% endblock %}
+{% block heading %}Quotations{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Quotations</h1>
+    <p class="page-subtitle">Prepare customer estimates, revise versions, and convert approved quotes to invoices.</p>
+  </div>
+  <a class="btn btn-primary" href="{% url 'quotation_new' %}"><i class="bi bi-plus-lg"></i> New quotation</a>
+</div>
+
+<div class="panel mb-3">
+  <form class="searchbar mb-2" method="get">
+    <input class="form-control" type="search" name="q" value="{{ q }}" placeholder="Search quotation # or customer...">
+    {% if status %}<input type="hidden" name="status" value="{{ status }}">{% endif %}
+    <button class="btn btn-primary"><i class="bi bi-search"></i> Search</button>
+  </form>
+  <div class="chips">
+    <a class="chip {% if not status %}on{% endif %}" href="?q={{ q }}">All</a>
+    {% for key, label in statuses %}
+      <a class="chip {% if status == key %}on{% endif %}" href="?q={{ q }}&status={{ key }}">{{ label }}</a>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="desktop-table-wrap panel p-0 overflow-hidden">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle">
+      <thead>
+        <tr>
+          <th>Number</th>
+          <th>Customer</th>
+          <th>Date</th>
+          <th>Valid until</th>
+          <th>Status</th>
+          <th class="text-end">Total</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for qt in page %}
+        <tr>
+          <td>
+            <a class="fw-semibold text-decoration-none" href="{% url 'quotation_detail' qt.pk %}">{{ qt.number }}</a>
+            {% if qt.revision > 1 %}<span class="badge text-bg-light border">Rev {{ qt.revision }}</span>{% endif %}
+          </td>
+          <td>{{ qt.customer.name }}</td>
+          <td>{{ qt.date|date:"d M Y" }}</td>
+          <td>{{ qt.valid_until|date:"d M Y" }}</td>
+          <td><span class="badge text-bg-{{ qt.status|badge }}">{{ qt.get_status_display }}</span></td>
+          <td class="text-end num fw-semibold">₹{{ qt.total|inr }}</td>
+          <td class="text-end">
+            <a class="btn btn-outline-secondary btn-sm" href="{% url 'quotation_detail' qt.pk %}">View</a>
+            <a class="btn btn-outline-primary btn-sm" target="_blank" href="{% url 'quotation_pdf' qt.pk %}">PDF</a>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="text-center py-4 text-muted">No quotations found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="mobile-cards-wrap">
+  {% for qt in page %}
+  <a class="m-card" href="{% url 'quotation_detail' qt.pk %}">
+    <div class="d-flex justify-content-between align-items-start gap-2">
+      <div>
+        <div class="fw-semibold">{{ qt.customer.name }}</div>
+        <div class="small text-muted">{{ qt.number }} · {{ qt.date|date:"d M Y" }}</div>
+      </div>
+      <div class="text-end">
+        <div class="fw-semibold num">₹{{ qt.total|inr }}</div>
+        <span class="badge text-bg-{{ qt.status|badge }}">{{ qt.get_status_display }}</span>
+      </div>
+    </div>
+  </a>
+  {% empty %}
+  <div class="empty">No quotations here. <a href="{% url 'quotation_new' %}">Create one</a></div>
+  {% endfor %}
+</div>
+
+{% include "core/_pager.html" %}
+{% endblock %}

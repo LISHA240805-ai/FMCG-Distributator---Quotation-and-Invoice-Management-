@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Invoices{% endblock %}
+{% block heading %}Invoices{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Invoices</h1>
+    <p class="page-subtitle">GST tax invoices with automatic stock deduction and payment tracking.</p>
+  </div>
+  <a class="btn btn-primary" href="{% url 'invoice_new' %}"><i class="bi bi-plus-lg"></i> New invoice</a>
+</div>
+
+<div class="panel mb-3">
+  <form class="searchbar mb-2" method="get">
+    <input class="form-control" type="search" name="q" value="{{ q }}" placeholder="Search invoice # or customer...">
+    {% if status %}<input type="hidden" name="status" value="{{ status }}">{% endif %}
+    <button class="btn btn-primary"><i class="bi bi-search"></i> Search</button>
+  </form>
+  <div class="chips">
+    <a class="chip {% if not status %}on{% endif %}" href="?q={{ q }}">All</a>
+    {% for key, label in statuses %}
+      <a class="chip {% if status == key %}on{% endif %}" href="?q={{ q }}&status={{ key }}">{{ label }}</a>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="desktop-table-wrap panel p-0 overflow-hidden">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle">
+      <thead>
+        <tr>
+          <th>Number</th>
+          <th>Customer</th>
+          <th>Date</th>
+          <th>Due date</th>
+          <th>Status</th>
+          <th class="text-end">Total</th>
+          <th class="text-end">Balance</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for inv in page %}
+        <tr>
+          <td><a class="fw-semibold text-decoration-none" href="{% url 'invoice_detail' inv.pk %}">{{ inv.number }}</a></td>
+          <td>{{ inv.customer.name }}</td>
+          <td>{{ inv.date|date:"d M Y" }}</td>
+          <td>{{ inv.due_date|date:"d M Y" }}</td>
+          <td><span class="badge text-bg-{{ inv.status|badge }}">{{ inv.status_label }}</span></td>
+          <td class="text-end num fw-semibold">₹{{ inv.total|inr }}</td>
+          <td class="text-end num {% if inv.balance > 0 %}text-warn fw-semibold{% endif %}">₹{{ inv.balance|inr }}</td>
+          <td class="text-end">
+            <a class="btn btn-outline-secondary btn-sm" href="{% url 'invoice_detail' inv.pk %}">View</a>
+            <a class="btn btn-outline-primary btn-sm" target="_blank" href="{% url 'invoice_pdf' inv.pk %}">PDF</a>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="8" class="text-center py-4 text-muted">No invoices here.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="mobile-cards-wrap">
+  {% for inv in page %}
+  <a class="m-card" href="{% url 'invoice_detail' inv.pk %}">
+    <div class="d-flex justify-content-between align-items-start gap-2">
+      <div>
+        <div class="fw-semibold">{{ inv.customer.name }}</div>
+        <div class="small text-muted">{{ inv.number }} · due {{ inv.due_date|date:"d M" }}</div>
+      </div>
+      <div class="text-end">
+        <div class="fw-semibold num">₹{{ inv.total|inr }}</div>
+        <span class="badge text-bg-{{ inv.status|badge }}">{{ inv.status_label }}</span>
+      </div>
+    </div>
+  </a>
+  {% empty %}
+  <div class="empty">No invoices here.</div>
+  {% endfor %}
+</div>
+
+{% include "core/_pager.html" %}
+{% endblock %}

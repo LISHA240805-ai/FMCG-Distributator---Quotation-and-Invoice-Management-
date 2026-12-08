@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}{{ title }}{% endblock %}
+{% block heading %}{{ title }}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">{{ title }}</h1>
+    <p class="page-subtitle">{{ subtitle }}</p>
+  </div>
+  <div class="d-flex gap-2">
+    <a class="btn btn-outline-secondary" href="{% url 'stock_movement_list' %}"><i class="bi bi-journal-text"></i> Movement Register</a>
+    <a class="btn btn-outline-secondary" href="{% url 'inventory_list' %}"><i class="bi bi-boxes"></i> Inventory</a>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-12 col-lg-6">
+    <form method="post" class="panel">
+      {% csrf_token %}
+      {% for e in form.non_field_errors %}<div class="alert alert-danger py-2">{{ e }}</div>{% endfor %}
+      <div class="row g-3">
+        {% for field in form %}
+        <div class="col-12 {% if field.name == 'qty' or field.name == 'batch_number' or field.name == 'expiry_date' or field.name == 'reason' %}col-sm-6{% endif %}">
+          <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field }}
+          {% for e in field.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+        </div>
+        {% endfor %}
+      </div>
+      <button class="btn btn-primary btn-lg w-100 mt-3">
+        {% if mode == 'in' %}<i class="bi bi-box-arrow-in-down"></i> Record Stock In{% else %}<i class="bi bi-box-arrow-up"></i> Record Stock Out{% endif %}
+      </button>
+    </form>
+  </div>
+
+  <div class="col-12 col-lg-6">
+    <div class="panel h-100">
+      <h2 class="section-title">Recent {{ title }} entries</h2>
+      {% for m in recent %}
+      <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
+        <div class="min-w-0 pe-2">
+          <div class="fw-semibold text-truncate">{{ m.product.name }}</div>
+          <div class="small text-muted">{{ m.transaction_id }} · {{ m.created_at|date:"d M Y H:i" }}{% if m.reference %} · {{ m.reference }}{% endif %}</div>
+        </div>
+        <div class="text-end num flex-shrink-0">
+          {% if mode == 'in' %}
+            <span class="text-success fw-semibold">+{{ m.qty_added|num }} {{ m.product.unit }}</span>
+          {% else %}
+            <span class="text-danger fw-semibold">-{{ m.qty_removed|num }} {{ m.product.unit }}</span>
+          {% endif %}
+          <div class="small text-muted">Bal: {{ m.new_balance|num }}</div>
+        </div>
+      </div>
+      {% empty %}
+      <div class="empty">No entries recorded yet.</div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

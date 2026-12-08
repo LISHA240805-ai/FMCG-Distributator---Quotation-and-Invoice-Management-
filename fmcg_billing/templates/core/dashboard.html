@@ -1,0 +1,261 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Dashboard{% endblock %}
+{% block heading %}{{ COMPANY.app_title }}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Distributor Dashboard</h1>
+    <p class="page-subtitle">Real-time overview of quotations, invoices, collections, and stock levels.</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-primary" href="{% url 'quotation_new' %}"><i class="bi bi-plus-lg"></i> New quotation</a>
+    <a class="btn btn-soft" href="{% url 'invoice_new' %}"><i class="bi bi-receipt"></i> New invoice</a>
+    <a class="btn btn-outline-secondary" href="{% url 'stock_in' %}"><i class="bi bi-box-arrow-in-down"></i> Stock In</a>
+  </div>
+</div>
+
+<!-- 8 Core Metric Cards with Blue + Teal Accents -->
+<div class="row g-2 g-md-3 mb-3">
+  <div class="col-12 col-sm-6 col-lg-3">
+    <a class="kpi-card kpi-hero" href="{% url 'outstanding_list' %}">
+      <div class="kpi-top"><span class="kpi-label">Outstanding Payments</span><span class="kpi-icon"><i class="bi bi-wallet2"></i></span></div>
+      <div class="kpi-value">₹{{ outstanding|inr }}</div>
+      <div class="kpi-sub">{{ overdue_count }} overdue · {{ unpaid_invoices }} unpaid</div>
+    </a>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="kpi-card">
+      <div class="kpi-top"><span class="kpi-label">Total Sales</span><span class="kpi-icon"><i class="bi bi-graph-up-arrow"></i></span></div>
+      <div class="kpi-value">₹{{ total_sales|inr }}</div>
+      <div class="kpi-sub">Today ₹{{ today_sales|inr }} · Month ₹{{ month_sales|inr }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <a class="kpi-card" href="{% url 'payment_list' %}">
+      <div class="kpi-top"><span class="kpi-label">Payments Received</span><span class="kpi-icon"><i class="bi bi-cash-coin"></i></span></div>
+      <div class="kpi-value text-success">₹{{ payments_received|inr }}</div>
+      <div class="kpi-sub">{{ paid_invoices }} invoices settled</div>
+    </a>
+  </div>
+  <div class="col-6 col-lg-3">
+    <a class="kpi-card" href="{% url 'inventory_list' %}?status=low">
+      <div class="kpi-top"><span class="kpi-label">Low Stock Items</span><span class="kpi-icon"><i class="bi bi-exclamation-triangle"></i></span></div>
+      <div class="kpi-value {% if low_count %}text-warn{% endif %}">{{ low_count }}</div>
+      <div class="kpi-sub">{{ near_expiry_count }} near expiry (30d)</div>
+    </a>
+  </div>
+
+  <div class="col-6 col-md-3">
+    <a class="kpi-card" href="{% url 'customer_list' %}">
+      <div class="kpi-top"><span class="kpi-label">Total Customers</span><span class="kpi-icon"><i class="bi bi-people"></i></span></div>
+      <div class="kpi-value">{{ total_customers }}</div>
+      <div class="kpi-sub">Active retailers</div>
+    </a>
+  </div>
+  <div class="col-6 col-md-3">
+    <a class="kpi-card" href="{% url 'product_list' %}">
+      <div class="kpi-top"><span class="kpi-label">Total Products</span><span class="kpi-icon"><i class="bi bi-box-seam"></i></span></div>
+      <div class="kpi-value">{{ total_products }}</div>
+      <div class="kpi-sub">Catalogue SKUs</div>
+    </a>
+  </div>
+  <div class="col-6 col-md-3">
+    <a class="kpi-card" href="{% url 'quotation_list' %}">
+      <div class="kpi-top"><span class="kpi-label">Total Quotations</span><span class="kpi-icon"><i class="bi bi-file-earmark-text"></i></span></div>
+      <div class="kpi-value">{{ total_quotations }}</div>
+      <div class="kpi-sub">{{ pending_quotations }} pending · {{ accepted_quotations }} accepted</div>
+    </a>
+  </div>
+  <div class="col-6 col-md-3">
+    <a class="kpi-card" href="{% url 'invoice_list' %}">
+      <div class="kpi-top"><span class="kpi-label">Total Invoices</span><span class="kpi-icon"><i class="bi bi-receipt"></i></span></div>
+      <div class="kpi-value">{{ total_invoices }}</div>
+      <div class="kpi-sub">{{ paid_invoices }} paid · {{ unpaid_invoices }} open</div>
+    </a>
+  </div>
+</div>
+
+<!-- Chart.js Sales Overview + Alerts -->
+<div class="row g-3 mb-3">
+  <div class="col-12 col-lg-7">
+    <div class="panel h-100">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h2 class="section-title m-0">7-Day Sales Overview</h2>
+        <a href="{% url 'reports' %}" class="small text-decoration-none fw-semibold">Full reports &rarr;</a>
+      </div>
+      <div style="position: relative; height: 210px;">
+        <canvas id="salesTrendChart" aria-label="7-day sales chart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-lg-5">
+    <div class="panel h-100">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h2 class="section-title m-0">Alerts &amp; Follow-Ups</h2>
+        <span class="badge text-bg-warning">{{ low_count }} low stock</span>
+      </div>
+      {% if expiring_quotations %}
+      <div class="small fw-semibold text-warn mb-1">Expiring / expired quotations</div>
+      <div class="list-group list-group-flush mb-2">
+        {% for qt in expiring_quotations %}
+        <a href="{% url 'quotation_detail' qt.pk %}" class="list-group-item bg-transparent px-0 py-2 d-flex justify-content-between align-items-center text-decoration-none text-body">
+          <div class="min-w-0 pe-2">
+            <div class="fw-semibold text-truncate">{{ qt.number }} · {{ qt.customer.name }}</div>
+            <div class="small text-muted">Valid until {{ qt.valid_until|date:"d M Y" }}</div>
+          </div>
+          <span class="badge text-bg-{{ qt.status|badge }}">{{ qt.get_status_display }}</span>
+        </a>
+        {% endfor %}
+      </div>
+      {% endif %}
+
+      <div class="small fw-semibold text-muted mb-1">Low-stock items</div>
+      {% for p in low_products %}
+      <a href="{% url 'stock_in' %}?product={{ p.pk }}" class="d-flex justify-content-between align-items-center py-2 border-bottom text-decoration-none text-body">
+        <div class="min-w-0 pe-2">
+          <div class="fw-semibold text-truncate">{{ p.name }}</div>
+          <div class="small text-muted">{{ p.sku }} · reorder at {{ p.reorder_level|num }}</div>
+        </div>
+        <span class="badge text-bg-warning num">{{ p.stock|num }} {{ p.unit }}</span>
+      </a>
+      {% empty %}
+      <div class="small text-muted py-2">All products are above reorder levels.</div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<!-- Recent Activity + Outstanding Customer Balances -->
+<div class="row g-3">
+  <div class="col-12 col-lg-6">
+    <div class="panel h-100">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h2 class="section-title m-0">Recent Invoices</h2>
+        <a href="{% url 'invoice_list' %}" class="small text-decoration-none fw-semibold">View all &rarr;</a>
+      </div>
+      {% for inv in recent %}
+      <a href="{% url 'invoice_detail' inv.pk %}" class="d-flex justify-content-between align-items-center py-2 border-bottom text-decoration-none text-body">
+        <div class="min-w-0 pe-2">
+          <div class="fw-semibold text-truncate">{{ inv.customer.name }}</div>
+          <div class="small text-muted">{{ inv.number }} · {{ inv.date|date:"d M Y" }}</div>
+        </div>
+        <div class="text-end flex-shrink-0">
+          <div class="fw-semibold num">₹{{ inv.total|inr }}</div>
+          <span class="badge text-bg-{{ inv.status|badge }}">{{ inv.status_label }}</span>
+        </div>
+      </a>
+      {% empty %}
+      <div class="empty">No invoices yet. Create a quotation, then convert it to an invoice.</div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="col-12 col-lg-6">
+    <div class="panel h-100">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h2 class="section-title m-0">Recent Quotations</h2>
+        <a href="{% url 'quotation_list' %}" class="small text-decoration-none fw-semibold">View all &rarr;</a>
+      </div>
+      {% for qt in recent_quotations %}
+      <a href="{% url 'quotation_detail' qt.pk %}" class="d-flex justify-content-between align-items-center py-2 border-bottom text-decoration-none text-body">
+        <div class="min-w-0 pe-2">
+          <div class="fw-semibold text-truncate">{{ qt.customer.name }}</div>
+          <div class="small text-muted">{{ qt.number }} · valid {{ qt.valid_until|date:"d M" }}</div>
+        </div>
+        <div class="text-end flex-shrink-0">
+          <div class="fw-semibold num">₹{{ qt.total|inr }}</div>
+          <span class="badge text-bg-{{ qt.status|badge }}">{{ qt.get_status_display }}</span>
+        </div>
+      </a>
+      {% empty %}
+      <div class="empty">No quotations yet.</div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="col-12 col-lg-6">
+    <div class="panel h-100">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h2 class="section-title m-0">Recent Payments</h2>
+        <a href="{% url 'payment_list' %}" class="small text-decoration-none fw-semibold">View all &rarr;</a>
+      </div>
+      {% for p in recent_payments %}
+      <a href="{% url 'invoice_detail' p.invoice_id %}" class="d-flex justify-content-between align-items-center py-2 border-bottom text-decoration-none text-body">
+        <div class="min-w-0 pe-2">
+          <div class="fw-semibold text-truncate">{{ p.invoice.customer.name }}</div>
+          <div class="small text-muted">{{ p.invoice.number }} · {{ p.get_mode_display }} · {{ p.date|date:"d M" }}</div>
+        </div>
+        <div class="fw-semibold text-success num">₹{{ p.amount|inr }}</div>
+      </a>
+      {% empty %}
+      <div class="empty">No payments recorded yet.</div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="col-12 col-lg-6">
+    <div class="panel h-100">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h2 class="section-title m-0">Outstanding Customer Balances</h2>
+        <a href="{% url 'outstanding_list' %}" class="small text-decoration-none fw-semibold">Ageing report &rarr;</a>
+      </div>
+      {% for item in cust_balances %}
+      <a href="{% url 'customer_detail' item.customer.pk %}" class="d-flex justify-content-between align-items-center py-2 border-bottom text-decoration-none text-body">
+        <div class="min-w-0 pe-2">
+          <div class="fw-semibold text-truncate">{{ item.customer.name }}</div>
+          <div class="small text-muted">{{ item.customer.phone|default:"No phone" }}</div>
+        </div>
+        <div class="text-end flex-shrink-0">
+          <div class="fw-semibold num {% if item.over_limit %}text-danger{% endif %}">₹{{ item.outstanding|inr }}</div>
+          {% if item.over_limit %}<span class="badge text-bg-danger">Over limit</span>{% endif %}
+        </div>
+      </a>
+      {% empty %}
+      <div class="empty">No outstanding customer balances.</div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+{{ trend_labels_json|json_script:"trend-labels" }}
+{{ trend_values_json|json_script:"trend-values" }}
+{% endblock %}
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script>
+(function () {
+  var canvas = document.getElementById("salesTrendChart");
+  if (!canvas || typeof Chart === "undefined") return;
+  var labels = JSON.parse(document.getElementById("trend-labels").textContent || "[]");
+  var values = JSON.parse(document.getElementById("trend-values").textContent || "[]");
+  var isDark = document.documentElement.getAttribute("data-theme") === "dark";
+  var gridColor = isDark ? "rgba(148, 163, 184, 0.16)" : "rgba(226, 232, 240, 0.9)";
+  var tickColor = isDark ? "#94A3B8" : "#64748B";
+  new Chart(canvas, {
+    type: "bar",
+    data: {
+      labels: labels,
+      datasets: [{
+        label: "Sales (₹)",
+        data: values,
+        backgroundColor: "#0891B2",
+        hoverBackgroundColor: "#14B8A6",
+        borderRadius: 6,
+        maxBarThickness: 36
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { display: false }, ticks: { color: tickColor } },
+        y: { beginAtZero: true, grid: { color: gridColor }, ticks: { color: tickColor } }
+      }
+    }
+  });
+})();
+</script>
+{% endblock %}

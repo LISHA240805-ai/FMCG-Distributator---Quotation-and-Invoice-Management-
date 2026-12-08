@@ -1,0 +1,196 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}{{ title }}{% endblock %}
+{% block heading %}{% if kind == "invoice" %}Invoices{% else %}Quotations{% endif %}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">{{ title }}</h1>
+    <p class="page-subtitle">Add the customer and products. Totals, GST split, and stock checks are verified on the server.</p>
+  </div>
+  <div class="d-flex gap-2">
+    <a class="btn btn-outline-primary d-lg-none" href="#live-preview-pane"><i class="bi bi-eye"></i> Live Preview</a>
+    <a class="btn btn-outline-secondary" href="{% url back %}"><i class="bi bi-arrow-left"></i> Back</a>
+  </div>
+</div>
+
+<div class="doc-split">
+  <!-- Left: Data Entry Form -->
+  <form method="post" id="doc-form" novalidate data-kind="{{ kind }}" data-doc-id="{% if doc_obj %}{{ doc_obj.pk }}{% else %}new{% endif %}" class="panel">
+    {% csrf_token %}
+    {% for e in form.non_field_errors %}<div class="alert alert-danger py-2">{{ e }}</div>{% endfor %}
+
+    <div class="row g-2 mb-3">
+      <div class="col-12 col-md-6">
+        <label class="form-label" for="{{ form.customer.id_for_label }}">Customer *</label>
+        {{ form.customer }}
+        <div class="form-text">Add a retailer in <a href="{% url 'customer_new' %}">Customers</a> first if missing.</div>
+        {% for e in form.customer.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+      </div>
+      <div class="col-6 col-md-3">
+        <label class="form-label" for="{{ form.date.id_for_label }}">Date *</label>
+        {{ form.date }}
+        {% for e in form.date.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+      </div>
+      <div class="col-6 col-md-3">
+        {% if kind == "quotation" %}
+          <label class="form-label" for="{{ form.valid_until.id_for_label }}">Valid until *</label>
+          {{ form.valid_until }}
+          {% for e in form.valid_until.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+        {% else %}
+          <label class="form-label" for="{{ form.due_date.id_for_label }}">Due date *</label>
+          {{ form.due_date }}
+          {% for e in form.due_date.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="row g-2 mb-3">
+      <div class="col-12 col-md-4">
+        <label class="form-label" for="{{ form.place_of_supply.id_for_label }}">Place of supply</label>
+        {{ form.place_of_supply }}
+      </div>
+      <div class="col-6 col-md-4">
+        <label class="form-label" for="{{ form.payment_terms.id_for_label }}">Payment terms</label>
+        {{ form.payment_terms }}
+      </div>
+      <div class="col-6 col-md-4">
+        <label class="form-label" for="{{ form.delivery_conditions.id_for_label }}">Delivery conditions</label>
+        {{ form.delivery_conditions }}
+      </div>
+    </div>
+
+    <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2 mt-3 mb-2">
+      <h2 class="section-title m-0">Products &amp; pricing</h2>
+      <div class="input-group" style="max-width: 320px;">
+        <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+        <input type="search" id="product-filter-input" class="form-control" placeholder="Filter by name, SKU, or barcode...">
+      </div>
+    </div>
+
+    {{ formset.management_form }}
+    {% for e in formset.non_form_errors %}<div class="alert alert-danger py-2">{{ e }}</div>{% endfor %}
+    <div id="items">
+      {% for f in formset %}{% include "core/_item_card.html" %}{% endfor %}
+    </div>
+    <button type="button" class="btn btn-outline-primary w-100 my-2" id="add-item">
+      <i class="bi bi-plus-lg"></i> Add another product
+    </button>
+
+    <div class="row g-2 my-3">
+      <div class="col-6 col-md-4">
+        <label class="form-label" for="{{ form.discount_pct.id_for_label }}">Overall discount (%)</label>
+        {{ form.discount_pct }}
+        {% for e in form.discount_pct.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+      </div>
+      {% if kind == "quotation" %}
+      <div class="col-6 col-md-4">
+        <label class="form-label" for="{{ form.status.id_for_label }}">Status</label>
+        {{ form.status }}
+      </div>
+      {% else %}
+      <div class="col-6 col-md-4">
+        <label class="form-label">Invoice Status</label>
+        <input type="text" class="form-control bg-light" value="Confirmed" readonly>
+      </div>
+      <div class="col-12 col-md-4">
+        <label class="form-label">Payment Status</label>
+        <input type="text" class="form-control bg-light" value="Unpaid (record after save)" readonly>
+      </div>
+      {% endif %}
+      <div class="col-12">
+        <label class="form-label" for="{{ form.notes.id_for_label }}">Notes (optional)</label>
+        {{ form.notes }}
+      </div>
+    </div>
+
+    <div class="totals mb-3">
+      <div><span>Subtotal</span><span class="num" id="t-sub">₹0.00</span></div>
+      <div><span>Discount</span><span class="num" id="t-disc">- ₹0.00</span></div>
+      <div><span>Taxable Value</span><span class="num" id="t-taxable">₹0.00</span></div>
+      <div><span id="t-tax-label">GST (CGST + SGST)</span><span class="num" id="t-tax">₹0.00</span></div>
+      <div class="grand"><span>Grand Total</span><span class="num" id="t-total">₹0.00</span></div>
+    </div>
+
+    <div class="d-flex flex-column flex-sm-row gap-2">
+      <button type="submit" class="btn btn-primary btn-lg flex-fill" id="submit-doc-btn">
+        {% if kind == "invoice" %}
+          <i class="bi bi-check2-circle"></i> Create invoice &amp; deduct stock
+        {% else %}
+          <i class="bi bi-save"></i> Save quotation
+        {% endif %}
+      </button>
+      <button type="button" class="btn btn-outline-secondary" id="clear-draft-btn" title="Clear local draft">Reset</button>
+    </div>
+  </form>
+
+  <!-- Right: Live Document Preview -->
+  <div id="live-preview-pane" class="doc-preview-sticky">
+    <div class="doc-preview">
+      <div class="d-flex justify-content-between align-items-start border-bottom pb-3 mb-3">
+        <div>
+          <div class="preview-eyebrow">{% if kind == "invoice" %}TAX INVOICE{% else %}QUOTATION{% endif %}</div>
+          <div class="preview-title">{% if kind == "invoice" %}Invoice{% else %}Quotation{% endif %}</div>
+          <div class="small text-muted">
+            Date: <span id="pv-date">—</span><br>
+            {% if kind == "invoice" %}Due date{% else %}Valid until{% endif %}: <span id="pv-due">—</span><br>
+            Ref: <span class="fw-semibold">{% if doc_obj %}{{ doc_obj.number }}{% else %}DRAFT{% endif %}</span>
+          </div>
+        </div>
+        <div class="fs-2 text-brand"><i class="bi {% if kind == 'invoice' %}bi-receipt-cutoff{% else %}bi-file-earmark-text{% endif %}"></i></div>
+      </div>
+
+      <div class="small mb-2">
+        <div class="fw-bold">{{ COMPANY.name }}</div>
+        <div class="text-muted">{{ COMPANY.address }}</div>
+        <div class="text-muted">Phone: {{ COMPANY.phone }}{% if COMPANY.gstin %} · GSTIN: {{ COMPANY.gstin }}{% endif %}</div>
+      </div>
+
+      <div class="preview-party">
+        <div class="small text-muted fw-semibold">{% if kind == "invoice" %}Bill to{% else %}Prepared for{% endif %}</div>
+        <div class="fw-bold" id="pv-cust-name">Select a customer</div>
+        <div class="small text-muted" id="pv-cust-meta">Customer phone, address, and GSTIN will appear here.</div>
+      </div>
+
+      <div class="table-responsive">
+        <table class="preview-table">
+          <thead>
+            <tr>
+              <th>Product</th>
+              <th class="text-end">Qty</th>
+              <th class="text-end">Rate</th>
+              <th class="text-end">GST</th>
+              <th class="text-end">Amount</th>
+            </tr>
+          </thead>
+          <tbody id="pv-items">
+            <tr><td colspan="5" class="text-muted text-center py-3">Add products on the left to preview.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="preview-summary">
+        <div class="preview-summary-row"><span>Subtotal</span><span class="num" id="pv-sub">₹0.00</span></div>
+        <div class="preview-summary-row"><span>Discount</span><span class="num" id="pv-disc">- ₹0.00</span></div>
+        <div class="preview-summary-row"><span>Taxable Value</span><span class="num" id="pv-taxable">₹0.00</span></div>
+        <div class="preview-summary-row" id="pv-cgst-row"><span>CGST</span><span class="num" id="pv-cgst">₹0.00</span></div>
+        <div class="preview-summary-row" id="pv-sgst-row"><span>SGST</span><span class="num" id="pv-sgst">₹0.00</span></div>
+        <div class="preview-summary-row d-none" id="pv-igst-row"><span>IGST</span><span class="num" id="pv-igst">₹0.00</span></div>
+        <div class="preview-summary-row preview-summary-total"><span>Total</span><span class="num" id="pv-total">₹0.00</span></div>
+      </div>
+
+      <div class="small text-muted border-top mt-3 pt-2" id="pv-footer">
+        <div id="pv-terms"></div>
+        <div id="pv-notes" class="mt-1"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<template id="item-template">{% with f=formset.empty_form %}{% include "core/_item_card.html" %}{% endwith %}</template>
+{{ products_json|json_script:"products-data" }}
+{{ customers_json|json_script:"customers-data" }}
+{{ custom_prices_json|json_script:"custom-prices-data" }}
+{{ biz_meta_json|json_script:"biz-meta-data" }}
+{% endblock %}
+{% block scripts %}<script src="{% static 'js/quote_form.js' %}"></script>{% endblock %}

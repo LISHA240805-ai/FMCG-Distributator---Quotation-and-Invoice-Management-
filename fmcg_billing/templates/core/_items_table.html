@@ -1,0 +1,51 @@
+{% load ui %}
+<div class="desktop-table-wrap panel p-0 overflow-hidden mb-3">
+  <div class="table-responsive">
+    <table class="table align-middle">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Product / SKU</th>
+          <th>HSN</th>
+          <th class="text-end">Qty</th>
+          <th class="text-end">Rate</th>
+          <th class="text-end">Disc %</th>
+          <th class="text-end">GST %</th>
+          <th class="text-end">Amount</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for i in items %}
+        <tr>
+          <td>{{ forloop.counter }}</td>
+          <td>
+            <div class="fw-semibold">{{ i.product.name }}</div>
+            <div class="small text-muted">{{ i.product.sku }}{% if i.free_qty > 0 %} · +{{ i.free_qty|num }} free{% endif %}</div>
+          </td>
+          <td>{{ i.hsn_code|default:i.product.hsn_code|default:"—" }}</td>
+          <td class="text-end num">{{ i.qty|num }} {{ i.product.unit }}</td>
+          <td class="text-end num">₹{{ i.price|inr }}</td>
+          <td class="text-end num">{{ i.line_discount_pct|num }}%</td>
+          <td class="text-end num">{{ i.tax_rate|num }}%</td>
+          <td class="text-end num fw-semibold">₹{{ i.amount|inr }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="mobile-cards-wrap mb-3">
+  {% for i in items %}
+  <div class="m-card">
+    <div class="d-flex justify-content-between align-items-start gap-2">
+      <div>
+        <div class="fw-semibold">{{ i.product.name }}</div>
+        <div class="small text-muted">{{ i.qty|num }} {{ i.product.unit }}{% if i.free_qty > 0 %} (+{{ i.free_qty|num }} free){% endif %} × ₹{{ i.price|inr }}</div>
+        <div class="small text-muted">GST {{ i.tax_rate|num }}%{% if i.line_discount_pct > 0 %} · Disc {{ i.line_discount_pct|num }}%{% endif %}</div>
+      </div>
+      <div class="num fw-semibold">₹{{ i.amount|inr }}</div>
+    </div>
+  </div>
+  {% endfor %}
+</div>

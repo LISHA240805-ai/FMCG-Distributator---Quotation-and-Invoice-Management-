@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Customers{% endblock %}
+{% block heading %}Customers{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Customers</h1>
+    <p class="page-subtitle">Retailers, credit limits, GSTINs, and outstanding balances.</p>
+  </div>
+  <a class="btn btn-primary" href="{% url 'customer_new' %}"><i class="bi bi-plus-lg"></i> Add customer</a>
+</div>
+
+<div class="panel mb-3">
+  <form class="row g-2 align-items-center" method="get">
+    <div class="col-12 col-md-7">
+      <input class="form-control" type="search" name="q" value="{{ q }}" placeholder="Search customer name, phone, email, or GSTIN...">
+    </div>
+    <div class="col-8 col-md-3">
+      <select class="form-select" name="filter">
+        <option value="">All customers</option>
+        <option value="owes" {% if flt == 'owes' %}selected{% endif %}>Has balance due</option>
+        <option value="over_limit" {% if flt == 'over_limit' %}selected{% endif %}>Over credit limit</option>
+      </select>
+    </div>
+    <div class="col-4 col-md-2 d-grid">
+      <button class="btn btn-primary">Filter</button>
+    </div>
+  </form>
+</div>
+
+<div class="desktop-table-wrap panel p-0 overflow-hidden">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle">
+      <thead>
+        <tr>
+          <th>Customer</th>
+          <th>Phone</th>
+          <th>State / GSTIN</th>
+          <th>Terms</th>
+          <th class="text-end">Credit limit</th>
+          <th class="text-end">Outstanding</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in page %}
+        <tr>
+          <td>
+            <a class="fw-semibold text-decoration-none" href="{% url 'customer_detail' c.pk %}">{{ c.name }}</a>
+            {% if c.email %}<div class="small text-muted">{{ c.email }}</div>{% endif %}
+          </td>
+          <td>{{ c.phone|default:"—" }}</td>
+          <td>
+            <div>{{ c.state|default:"—" }}</div>
+            {% if c.gstin %}<div class="small text-muted">{{ c.gstin }}</div>{% endif %}
+          </td>
+          <td>{{ c.payment_terms|default:"—" }}</td>
+          <td class="text-end num">{% if c.credit_limit %}₹{{ c.credit_limit|inr }}{% else %}No limit{% endif %}</td>
+          <td class="text-end num fw-semibold {% if c.over_credit_limit %}text-danger{% endif %}">
+            ₹{{ c.outstanding|inr }}
+            {% if c.over_credit_limit %}<div><span class="badge text-bg-danger">Over limit</span></div>{% endif %}
+          </td>
+          <td class="text-end">
+            <a class="btn btn-outline-secondary btn-sm" href="{% url 'customer_detail' c.pk %}">View</a>
+            <a class="btn btn-outline-primary btn-sm" href="{% url 'customer_edit' c.pk %}">Edit</a>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="text-center py-4 text-muted">No customers found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="mobile-cards-wrap">
+  {% for c in page %}
+  <a class="m-card" href="{% url 'customer_detail' c.pk %}">
+    <div class="d-flex justify-content-between align-items-start gap-2">
+      <div>
+        <div class="fw-semibold">{{ c.name }}</div>
+        <div class="small text-muted">{{ c.phone|default:"No phone" }}{% if c.gstin %} · {{ c.gstin }}{% endif %}</div>
+      </div>
+      <div class="text-end">
+        <div class="small text-muted">Owes</div>
+        <div class="fw-semibold num {% if c.over_credit_limit %}text-danger{% endif %}">₹{{ c.outstanding|inr }}</div>
+      </div>
+    </div>
+  </a>
+  {% empty %}
+  <div class="empty">No customers found. <a href="{% url 'customer_new' %}">Add a customer</a></div>
+  {% endfor %}
+</div>
+
+{% include "core/_pager.html" %}
+{% endblock %}

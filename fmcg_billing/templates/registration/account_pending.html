@@ -1,0 +1,15 @@
+{% extends "registration/portal_base.html" %}
+{% block title %}Pending Approval{% endblock %}
+{% block portal_width %}portal-container-narrow{% endblock %}
+{% block portal_content %}
+<div class="portal-auth-card text-center">
+  <div class="fs-1 text-brand mb-2"><i class="bi bi-hourglass-split"></i></div>
+  <span class="badge text-bg-warning mb-2">Pending Approval</span>
+  <h1 class="h4 fw-bold">Account Awaiting Admin Review</h1>
+  {% if distributor_id %}
+    <p class="small text-muted mb-2">Assigned Distributor ID: <strong class="text-body">{{ distributor_id }}</strong>{% if business_name %} ({{ business_name }}){% endif %}</p>
+  {% endif %}
+  <p class="small text-muted">Your account remains Pending Approval until reviewed and activated by an administrator.</p>
+  <a href="{% url 'distributor_login' %}" class="btn btn-primary w-100 mt-2">Return to Sign In</a>
+</div>
+{% endblock %}

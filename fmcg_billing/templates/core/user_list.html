@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}Users{% endblock %}
+{% block heading %}User Management{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">User Management</h1>
+    <p class="page-subtitle">Manage employee &amp; distributor accounts ({{ user_count }} of 100 capacity used).</p>
+  </div>
+  <a class="btn btn-primary" href="{% url 'user_new' %}"><i class="bi bi-person-plus"></i> Add user</a>
+</div>
+
+<div class="panel mb-3">
+  <form class="searchbar" method="get">
+    <input class="form-control" type="search" name="q" value="{{ q }}" placeholder="Search username, name, or email...">
+    <button class="btn btn-primary">Search</button>
+  </form>
+</div>
+
+<div class="desktop-table-wrap panel p-0 overflow-hidden">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle">
+      <thead>
+        <tr>
+          <th>Username</th>
+          <th>Name / Email</th>
+          <th>Role</th>
+          <th>Status</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for u in users_list %}
+        <tr>
+          <td class="fw-semibold">{{ u.username }}</td>
+          <td><div>{{ u.get_full_name|default:"—" }}</div><div class="small text-muted">{{ u.email }}</div></td>
+          <td>
+            {% if u.is_superuser or u.is_staff %}
+              <span class="badge text-bg-primary">Admin / Manager</span>
+            {% elif u.profile and u.profile.role == 'owner' %}
+              <span class="badge badge-soft-teal">Owner (Distributor)</span>
+            {% else %}
+              <span class="badge text-bg-light border">Employee</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if u.is_active %}<span class="badge text-bg-success">Active</span>
+            {% else %}<span class="badge text-bg-secondary">Inactive</span>{% endif %}
+          </td>
+          <td class="text-end">
+            <a class="btn btn-outline-primary btn-sm" href="{% url 'user_edit' u.pk %}">Edit</a>
+            {% if u.pk != user.pk %}
+            <form method="post" action="{% url 'user_toggle' u.pk %}" class="d-inline">{% csrf_token %}
+              <button class="btn btn-outline-secondary btn-sm">{% if u.is_active %}Deactivate{% else %}Activate{% endif %}</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="mobile-cards-wrap">
+  {% for u in users_list %}
+  <div class="m-card">
+    <div class="d-flex justify-content-between align-items-start gap-2">
+      <div>
+        <div class="fw-semibold">{{ u.username }}</div>
+        <div class="small text-muted">{{ u.email|default:"No email" }}</div>
+      </div>
+      <div class="text-end">
+        {% if u.is_active %}<span class="badge text-bg-success">Active</span>{% else %}<span class="badge text-bg-warning">Inactive</span>{% endif %}
+      </div>
+    </div>
+    <div class="d-flex gap-2 mt-2 pt-2 border-top">
+      <a class="btn btn-outline-primary btn-sm flex-fill" href="{% url 'user_edit' u.pk %}">Edit</a>
+      {% if u.pk != user.pk %}
+      <form method="post" action="{% url 'user_toggle' u.pk %}" class="flex-fill">{% csrf_token %}
+        <button class="btn btn-outline-secondary btn-sm w-100">{% if u.is_active %}Deactivate{% else %}Activate{% endif %}</button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,14 @@
+{% load ui %}
+<div class="totals">
+  <div><span>Subtotal</span><span class="num">₹{{ doc.subtotal|inr }}</span></div>
+  <div><span>Discount ({{ doc.discount_pct|num }}%)</span><span class="num">− ₹{{ doc.discount_amount|inr }}</span></div>
+  <div><span>Taxable Value</span><span class="num">₹{{ doc.taxable_value|inr }}</span></div>
+  {% if doc.is_interstate %}
+    <div><span>IGST</span><span class="num">₹{{ doc.igst_amount|inr }}</span></div>
+  {% else %}
+    <div><span>CGST</span><span class="num">₹{{ doc.cgst_amount|inr }}</span></div>
+    <div><span>SGST</span><span class="num">₹{{ doc.sgst_amount|inr }}</span></div>
+  {% endif %}
+  <div class="grand"><span>Total</span><span class="num">₹{{ doc.total|inr }}</span></div>
+  <div class="small text-muted pt-1"><span>{{ doc.amount_in_words }}</span></div>
+</div>

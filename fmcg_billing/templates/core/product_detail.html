@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}{{ p.name }}{% endblock %}
+{% block heading %}{{ p.name }}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">{{ p.name }}</h1>
+    <p class="page-subtitle">SKU: {{ p.sku }}{% if p.barcode %} · Barcode: {{ p.barcode }}{% endif %}{% if p.hsn_code %} · HSN: {{ p.hsn_code }}{% endif %}</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-primary" href="{% url 'stock_in' %}?product={{ p.pk }}"><i class="bi bi-box-arrow-in-down"></i> Stock In</a>
+    <a class="btn btn-outline-secondary" href="{% url 'stock_out' %}?product={{ p.pk }}"><i class="bi bi-box-arrow-up"></i> Stock Out</a>
+    <a class="btn btn-outline-primary" href="{% url 'product_edit' p.pk %}"><i class="bi bi-pencil"></i> Edit</a>
+  </div>
+</div>
+
+<div class="row g-2 g-md-3 mb-3">
+  <div class="col-6 col-md-3"><div class="kpi-card"><div class="kpi-label">Current stock</div><div class="kpi-value {% if p.is_low_stock %}text-warn{% endif %}">{{ p.stock|num }} {{ p.unit }}</div><div class="kpi-sub">Reorder at {{ p.reorder_level|num }}</div></div></div>
+  <div class="col-6 col-md-3"><div class="kpi-card"><div class="kpi-label">Selling price</div><div class="kpi-value">₹{{ p.price|inr }}</div><div class="kpi-sub">GST {{ p.tax_rate|num }}%</div></div></div>
+  <div class="col-6 col-md-3"><div class="kpi-card"><div class="kpi-label">Purchase / MRP</div><div class="kpi-value">₹{{ p.purchase_price|inr }}</div><div class="kpi-sub">MRP ₹{{ p.mrp|inr }}</div></div></div>
+  <div class="col-6 col-md-3"><div class="kpi-card"><div class="kpi-label">Batch / Expiry</div><div class="kpi-value fs-5">{{ p.batch_number|default:"—" }}</div><div class="kpi-sub">{% if p.expiry_date %}{{ p.expiry_date|date:"d M Y" }}{% else %}No expiry set{% endif %}</div></div></div>
+</div>
+
+<div class="row g-3">
+  <div class="col-12 col-lg-6">
+    <div class="panel h-100">
+      <h2 class="section-title">Product-wise sales history</h2>
+      {% for s in sales %}
+      <a href="{% url 'invoice_detail' s.invoice_id %}" class="d-flex justify-content-between align-items-center py-2 border-bottom text-decoration-none text-body">
+        <div><div class="fw-semibold">{{ s.invoice.number }} · {{ s.invoice.customer.name }}</div><div class="small text-muted">{{ s.invoice.date|date:"d M Y" }}</div></div>
+        <div class="text-end num"><div class="fw-semibold">{{ s.qty|num }} {{ p.unit }}</div><div class="small text-muted">₹{{ s.amount|inr }}</div></div>
+      </a>
+      {% empty %}<div class="empty">No sales recorded for this product yet.</div>{% endfor %}
+    </div>
+  </div>
+  <div class="col-12 col-lg-6">
+    <div class="panel h-100">
+      <h2 class="section-title">Recent stock movements</h2>
+      {% for m in movements %}
+      <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
+        <div><div class="fw-semibold">{{ m.transaction_id }} · {{ m.get_movement_type_display }}</div><div class="small text-muted">{{ m.created_at|date:"d M Y H:i" }}{% if m.reference %} · {{ m.reference }}{% endif %}</div></div>
+        <div class="text-end num">
+          {% if m.qty_added > 0 %}<span class="text-success fw-semibold">+{{ m.qty_added|num }}</span>{% endif %}
+          {% if m.qty_removed > 0 %}<span class="text-danger fw-semibold">-{{ m.qty_removed|num }}</span>{% endif %}
+          <div class="small text-muted">Bal: {{ m.new_balance|num }}</div>
+        </div>
+      </div>
+      {% empty %}<div class="empty">No stock movements logged yet.</div>{% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Payments{% endblock %}
+{% block heading %}Payments{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Payment Management</h1>
+    <p class="page-subtitle">Recorded customer receipts, payment methods, and collection totals.</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-outline-secondary" href="{% url 'outstanding_list' %}"><i class="bi bi-clock-history"></i> Outstanding &amp; Ageing</a>
+    <a class="btn btn-primary" href="{% url 'payment_create' %}"><i class="bi bi-plus-lg"></i> Record Payment</a>
+  </div>
+</div>
+
+<div class="row g-2 g-md-3 mb-3">
+  <div class="col-6 col-md-4"><div class="kpi-card"><div class="kpi-label">Collected today</div><div class="kpi-value text-success">₹{{ collected_today|inr }}</div></div></div>
+  <div class="col-6 col-md-4"><div class="kpi-card"><div class="kpi-label">Collected this month</div><div class="kpi-value">₹{{ collected_month|inr }}</div></div></div>
+  <div class="col-12 col-md-4"><a class="kpi-card" href="{% url 'outstanding_list' %}"><div class="kpi-label">Total outstanding</div><div class="kpi-value text-warn">₹{{ total_outstanding|inr }}</div></a></div>
+</div>
+
+<div class="panel mb-3">
+  <form class="row g-2 align-items-center" method="get">
+    <div class="col-12 col-md-7"><input class="form-control" type="search" name="q" value="{{ q }}" placeholder="Search invoice #, customer, or transaction reference..."></div>
+    <div class="col-8 col-md-3">
+      <select class="form-select" name="mode">
+        <option value="">All payment modes</option>
+        {% for key, label in modes %}<option value="{{ key }}" {% if mode == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-4 col-md-2 d-grid"><button class="btn btn-primary">Filter</button></div>
+  </form>
+</div>
+
+<div class="desktop-table-wrap panel p-0 overflow-hidden">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle">
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Invoice #</th>
+          <th>Customer</th>
+          <th>Mode</th>
+          <th>Reference</th>
+          <th class="text-end">Amount</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in page %}
+        <tr>
+          <td>{{ p.date|date:"d M Y" }}</td>
+          <td><a class="fw-semibold text-decoration-none" href="{% url 'invoice_detail' p.invoice_id %}">{{ p.invoice.number }}</a></td>
+          <td><a class="text-decoration-none" href="{% url 'customer_detail' p.invoice.customer_id %}">{{ p.invoice.customer.name }}</a></td>
+          <td><span class="badge text-bg-light border">{{ p.get_mode_display }}</span></td>
+          <td class="small text-muted">{{ p.reference|default:"—" }}</td>
+          <td class="text-end num fw-semibold text-success">₹{{ p.amount|inr }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6" class="text-center py-4 text-muted">No payments recorded yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="mobile-cards-wrap">
+  {% for p in page %}
+  <a class="m-card" href="{% url 'invoice_detail' p.invoice_id %}">
+    <div class="d-flex justify-content-between align-items-start gap-2">
+      <div>
+        <div class="fw-semibold">{{ p.invoice.customer.name }}</div>
+        <div class="small text-muted">{{ p.invoice.number }} · {{ p.get_mode_display }} · {{ p.date|date:"d M Y" }}</div>
+        {% if p.reference %}<div class="small text-muted">Ref: {{ p.reference }}</div>{% endif %}
+      </div>
+      <div class="num fw-semibold text-success">₹{{ p.amount|inr }}</div>
+    </div>
+  </a>
+  {% empty %}
+  <div class="empty">No payments recorded yet.</div>
+  {% endfor %}
+</div>
+
+{% include "core/_pager.html" %}
+{% endblock %}

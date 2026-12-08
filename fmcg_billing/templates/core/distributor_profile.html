@@ -1,0 +1,202 @@
+{% extends "base.html" %}
+{% block title %}Distributor Profile{% endblock %}
+{% block heading %}Distributor Profile{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">{{ dist.business_name }}</h1>
+    <p class="page-subtitle">
+      Distributor ID: <strong class="num">{{ dist.distributor_id }}</strong> · Manage your business and owner profile details.
+    </p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    {% if edit_mode %}
+      <a class="btn btn-outline-secondary" href="{% url 'distributor_profile' %}"><i class="bi bi-x-lg"></i> Cancel Edit</a>
+    {% else %}
+      <a class="btn btn-primary" href="{% url 'distributor_profile' %}?edit=1"><i class="bi bi-pencil"></i> Edit Profile</a>
+    {% endif %}
+    <a class="btn btn-soft" href="{% url 'theme_settings' %}"><i class="bi bi-palette"></i> Theme Settings</a>
+  </div>
+</div>
+
+{% if edit_mode %}
+<form method="post" enctype="multipart/form-data" class="panel mb-3" novalidate>
+  {% csrf_token %}
+  {% for err in form.non_field_errors %}
+    <div class="alert alert-danger py-2 small">{{ err }}</div>
+  {% endfor %}
+
+  <div class="auth-section-title">Business Information</div>
+  <div class="row g-2 mb-3">
+    <div class="col-12 col-md-4">
+      <label class="form-label">Distributor ID</label>
+      <input type="text" class="form-control bg-light num" value="{{ dist.distributor_id }}" readonly>
+    </div>
+    <div class="col-12 col-md-4">
+      <label class="form-label" for="{{ form.business_name.id_for_label }}">{{ form.business_name.label }} *</label>
+      {{ form.business_name }}
+      {% for e in form.business_name.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+    </div>
+    <div class="col-12 col-md-4">
+      <label class="form-label" for="{{ form.business_type.id_for_label }}">{{ form.business_type.label }} *</label>
+      {{ form.business_type }}
+    </div>
+    <div class="col-12 col-md-4">
+      <label class="form-label" for="{{ form.gst_status.id_for_label }}">{{ form.gst_status.label }} *</label>
+      {{ form.gst_status }}
+    </div>
+    <div class="col-6 col-md-4">
+      <label class="form-label" for="{{ form.gstin.id_for_label }}">{{ form.gstin.label }}</label>
+      {{ form.gstin }}
+      {% for e in form.gstin.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+    </div>
+    <div class="col-6 col-md-4">
+      <label class="form-label" for="{{ form.pan.id_for_label }}">{{ form.pan.label }}</label>
+      {{ form.pan }}
+    </div>
+    <div class="col-12 col-md-6">
+      <label class="form-label" for="{{ form.business_email.id_for_label }}">{{ form.business_email.label }} *</label>
+      {{ form.business_email }}
+      {% for e in form.business_email.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+    </div>
+    <div class="col-12 col-md-6">
+      <label class="form-label" for="{{ form.business_mobile.id_for_label }}">{{ form.business_mobile.label }} *</label>
+      {{ form.business_mobile }}
+      {% for e in form.business_mobile.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+    </div>
+    <div class="col-12">
+      <label class="form-label" for="{{ form.business_address.id_for_label }}">{{ form.business_address.label }} *</label>
+      {{ form.business_address }}
+      {% for e in form.business_address.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+    </div>
+    <div class="col-6 col-md-3">
+      <label class="form-label" for="{{ form.state.id_for_label }}">{{ form.state.label }} *</label>
+      {{ form.state }}
+      {% for e in form.state.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+    </div>
+    <div class="col-6 col-md-3">
+      <label class="form-label" for="{{ form.district.id_for_label }}">{{ form.district.label }} *</label>
+      {{ form.district }}
+      {% for e in form.district.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+    </div>
+    <div class="col-6 col-md-3">
+      <label class="form-label" for="{{ form.city.id_for_label }}">{{ form.city.label }} *</label>
+      {{ form.city }}
+      {% for e in form.city.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+    </div>
+    <div class="col-6 col-md-3">
+      <label class="form-label" for="{{ form.pin_code.id_for_label }}">{{ form.pin_code.label }} *</label>
+      {{ form.pin_code }}
+      {% for e in form.pin_code.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+    </div>
+    <div class="col-12">
+      <label class="form-label" for="{{ form.logo.id_for_label }}">{{ form.logo.label }}</label>
+      {{ form.logo }}
+    </div>
+  </div>
+
+  <div class="auth-section-title">Owner Information</div>
+  <div class="row g-2 mb-3">
+    <div class="col-12 col-md-4">
+      <label class="form-label">Username</label>
+      <input type="text" class="form-control bg-light" value="{{ user.username }}" readonly>
+    </div>
+    <div class="col-12 col-md-4">
+      <label class="form-label" for="{{ form.owner_name.id_for_label }}">{{ form.owner_name.label }} *</label>
+      {{ form.owner_name }}
+      {% for e in form.owner_name.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+    </div>
+    <div class="col-12 col-md-4">
+      <label class="form-label" for="{{ form.owner_mobile.id_for_label }}">{{ form.owner_mobile.label }} *</label>
+      {{ form.owner_mobile }}
+      {% for e in form.owner_mobile.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+    </div>
+    <div class="col-12 col-md-6">
+      <label class="form-label" for="{{ form.owner_email.id_for_label }}">{{ form.owner_email.label }} *</label>
+      {{ form.owner_email }}
+      {% for e in form.owner_email.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+    </div>
+    <div class="col-12 col-md-6">
+      <label class="form-label" for="{{ form.avatar.id_for_label }}">{{ form.avatar.label }}</label>
+      {{ form.avatar }}
+    </div>
+  </div>
+
+  <div class="d-flex flex-column flex-sm-row gap-2">
+    <button type="submit" class="btn btn-primary btn-lg"><i class="bi bi-check2"></i> Save Changes</button>
+    <a class="btn btn-outline-secondary btn-lg" href="{% url 'distributor_profile' %}">Cancel</a>
+  </div>
+</form>
+{% endif %}
+
+<div class="row g-3">
+  <!-- Business Information Card -->
+  <div class="col-12 col-lg-7">
+    <div class="panel h-100">
+      <div class="d-flex align-items-center justify-content-between gap-3 mb-3 pb-3 border-bottom">
+        <div class="d-flex align-items-center gap-3 min-w-0">
+          {% if dist.logo %}
+            <img src="{{ dist.logo.url }}" alt="{{ dist.business_name }} Logo" class="rounded-3 object-fit-cover border" width="58" height="58">
+          {% else %}
+            <div class="portal-card-icon m-0" style="width:54px;height:54px;font-size:1.4rem;"><i class="bi bi-shop"></i></div>
+          {% endif %}
+          <div class="min-w-0">
+            <div class="badge badge-soft-teal mb-1 num">{{ dist.distributor_id }}</div>
+            <h2 class="h5 fw-bold m-0 text-truncate">{{ dist.business_name }}</h2>
+            <div class="small text-muted">{{ dist.get_business_type_display }}</div>
+          </div>
+        </div>
+      </div>
+
+      <h3 class="section-title">Business Information</h3>
+      <div class="row g-3">
+        <div class="col-12 col-sm-6">
+          <dl class="detail-list mb-0">
+            <dt>Distributor ID</dt><dd class="fw-semibold num">{{ dist.distributor_id }}</dd>
+            <dt>Business Name</dt><dd>{{ dist.business_name }}</dd>
+            <dt>Business Type</dt><dd>{{ dist.get_business_type_display }}</dd>
+            <dt>GST Registration Status</dt><dd><span class="badge badge-soft-teal">{{ dist.get_gst_status_display }}</span></dd>
+            <dt>GSTIN</dt><dd class="num">{{ dist.gstin|default:"—" }}</dd>
+            <dt>PAN</dt><dd class="num">{{ dist.pan|default:"—" }}</dd>
+          </dl>
+        </div>
+        <div class="col-12 col-sm-6">
+          <dl class="detail-list mb-0">
+            <dt>Business Email</dt><dd>{{ dist.business_email }}</dd>
+            <dt>Business Mobile Number</dt><dd class="num">{{ dist.business_mobile }}</dd>
+            <dt>Business Address</dt><dd>{{ dist.business_address|linebreaksbr }}</dd>
+            <dt>City / District</dt><dd>{{ dist.city }}, {{ dist.district }}</dd>
+            <dt>State &amp; PIN Code</dt><dd>{{ dist.state }} — <span class="num">{{ dist.pin_code }}</span></dd>
+          </dl>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Owner Information Card -->
+  <div class="col-12 col-lg-5">
+    <div class="panel h-100">
+      <div class="d-flex align-items-center gap-3 mb-3 pb-3 border-bottom">
+        {% if profile.avatar %}
+          <img src="{{ profile.avatar.url }}" alt="{{ dist.owner_name }}" class="rounded-circle object-fit-cover border" width="60" height="60">
+        {% else %}
+          <div class="avatar-circle">{{ dist.owner_name|slice:":2"|upper }}</div>
+        {% endif %}
+        <div class="min-w-0">
+          <h2 class="h5 fw-bold m-0 text-truncate">{{ dist.owner_name }}</h2>
+          <div class="small text-muted">@{{ user.username }}</div>
+          <span class="badge badge-soft-teal mt-1">Distributor / Owner</span>
+        </div>
+      </div>
+
+      <h3 class="section-title">Owner Information</h3>
+      <dl class="detail-list mb-0">
+        <dt>Owner Full Name</dt><dd>{{ dist.owner_name }}</dd>
+        <dt>Username</dt><dd>@{{ user.username }}</dd>
+        <dt>Email Address</dt><dd>{{ dist.owner_email }}</dd>
+        <dt>Mobile Number</dt><dd class="num">{{ dist.owner_mobile }}</dd>
+      </dl>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,41 @@
+databases:
+  - name: fmcg-billing-db
+    plan: free
+    databaseName: fmcg_billing
+    user: fmcg_billing
+
+services:
+  - type: web
+    name: fmcg-billing
+    runtime: python
+    plan: free
+    buildCommand: "./build.sh"
+    startCommand: "gunicorn config.wsgi:application"
+    healthCheckPath: /healthz/
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      - key: DATABASE_URL
+        fromDatabase:
+          name: fmcg-billing-db
+          property: connectionString
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DEBUG
+        value: "False"
+      - key: DJANGO_SUPERUSER_USERNAME
+        value: admin
+      - key: DJANGO_SUPERUSER_EMAIL
+        value: admin@example.com
+      - key: DJANGO_SUPERUSER_PASSWORD
+        sync: false
+      - key: LOAD_DEMO
+        value: "1"
+      - key: COMPANY_NAME
+        value: FMCG Distributor
+      - key: COMPANY_ADDRESS
+        value: 12, Market Road, Ponneri, Tamil Nadu 601204
+      - key: COMPANY_PHONE
+        value: +91 98765 43210
+      - key: COMPANY_GSTIN
+        value: 33ABCDE1234F1Z5

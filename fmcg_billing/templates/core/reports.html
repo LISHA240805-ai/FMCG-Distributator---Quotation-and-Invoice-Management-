@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Reports{% endblock %}
+{% block heading %}Reports{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Business &amp; GST Reports</h1>
+    <p class="page-subtitle">Sales summary, GST tax slab breakdown, product velocity, and stock valuation.</p>
+  </div>
+  <a class="btn btn-outline-success" href="{% url 'reports_export' %}?from={{ from_str }}&to={{ to_str }}"><i class="bi bi-download"></i> Export Sales CSV</a>
+</div>
+
+<div class="panel mb-3">
+  <form class="row g-2 align-items-end" method="get">
+    <div class="col-6 col-md-4"><label class="form-label">From</label><input class="form-control" type="date" name="from" value="{{ from_str }}"></div>
+    <div class="col-6 col-md-4"><label class="form-label">To</label><input class="form-control" type="date" name="to" value="{{ to_str }}"></div>
+    <div class="col-12 col-md-4 d-grid"><button class="btn btn-primary">Update Report</button></div>
+  </form>
+</div>
+
+<div class="row g-2 g-md-3 mb-3">
+  <div class="col-6 col-md-3"><div class="kpi-card"><div class="kpi-label">Invoices ({{ invoice_count }})</div><div class="kpi-value">₹{{ sales_agg.total|inr }}</div></div></div>
+  <div class="col-6 col-md-3"><div class="kpi-card"><div class="kpi-label">Taxable value</div><div class="kpi-value">₹{{ taxable_total|inr }}</div></div></div>
+  <div class="col-6 col-md-3"><div class="kpi-card"><div class="kpi-label">Collections</div><div class="kpi-value text-success">₹{{ collections|inr }}</div></div></div>
+  <div class="col-6 col-md-3"><div class="kpi-card"><div class="kpi-label">Stock valuation</div><div class="kpi-value">₹{{ stock_valuation|inr }}</div></div></div>
+</div>
+
+<div class="panel mb-3">
+  <h2 class="section-title">GST Tax Summary by Rate</h2>
+  <div class="desktop-table-wrap table-responsive">
+    <table class="table table-sm align-middle">
+      <thead>
+        <tr>
+          <th>GST Rate</th>
+          <th class="text-end">Taxable Value</th>
+          <th class="text-end">CGST</th>
+          <th class="text-end">SGST</th>
+          <th class="text-end">IGST</th>
+          <th class="text-end">Total Tax</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in gst_rows %}
+        <tr>
+          <td class="fw-semibold">{{ r.rate|num }}%</td>
+          <td class="text-end num">₹{{ r.taxable|inr }}</td>
+          <td class="text-end num">₹{{ r.cgst|inr }}</td>
+          <td class="text-end num">₹{{ r.sgst|inr }}</td>
+          <td class="text-end num">₹{{ r.igst|inr }}</td>
+          <td class="text-end num fw-semibold">₹{{ r.tax|inr }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6" class="text-center py-3 text-muted">No taxable sales in the selected period.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="mobile-cards-wrap">
+    {% for r in gst_rows %}
+    <div class="m-card">
+      <div class="d-flex justify-content-between align-items-center mb-1">
+        <span class="fw-bold">GST {{ r.rate|num }}%</span>
+        <span class="fw-bold num">Tax: ₹{{ r.tax|inr }}</span>
+      </div>
+      <div class="small text-muted">Taxable: ₹{{ r.taxable|inr }} · CGST: ₹{{ r.cgst|inr }} · SGST: ₹{{ r.sgst|inr }} · IGST: ₹{{ r.igst|inr }}</div>
+    </div>
+    {% empty %}
+    <div class="empty py-3">No taxable sales in the selected period.</div>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-12 col-lg-6">
+    <div class="panel h-100">
+      <h2 class="section-title">Top Products Sold</h2>
+      {% for p in product_sales %}
+      <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
+        <div><div class="fw-semibold">{{ p.product__name }}</div><div class="small text-muted">{{ p.product__sku }}</div></div>
+        <div class="text-end num"><div class="fw-semibold">₹{{ p.revenue|inr }}</div><div class="small text-muted">{{ p.total_qty|num }} {{ p.product__unit }}</div></div>
+      </div>
+      {% empty %}
+      <div class="empty">No product sales in this period.</div>
+      {% endfor %}
+    </div>
+  </div>
+  <div class="col-12 col-lg-6">
+    <div class="panel h-100">
+      <h2 class="section-title">Top Customers</h2>
+      {% for c in customer_sales %}
+      <a href="{% url 'customer_detail' c.customer__id %}" class="d-flex justify-content-between align-items-center py-2 border-bottom text-decoration-none text-body">
+        <div><div class="fw-semibold">{{ c.customer__name }}</div><div class="small text-muted">{{ c.invoices }} invoice{{ c.invoices|pluralize }}</div></div>
+        <div class="fw-semibold num">₹{{ c.total|inr }}</div>
+      </a>
+      {% empty %}
+      <div class="empty">No customer sales in this period.</div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Products{% endblock %}
+{% block heading %}Products{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Product Catalogue</h1>
+    <p class="page-subtitle">SKUs, barcodes, HSN codes, GST slabs, pricing, and reorder thresholds.</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-outline-secondary" href="{% url 'product_import' %}"><i class="bi bi-upload"></i> Import CSV</a>
+    <a class="btn btn-primary" href="{% url 'product_new' %}"><i class="bi bi-plus-lg"></i> Add product</a>
+  </div>
+</div>
+
+<div class="panel mb-3">
+  <form class="row g-2 align-items-center" method="get">
+    <div class="col-12 col-md-5">
+      <input class="form-control" type="search" name="q" value="{{ q }}" placeholder="Search name, SKU, barcode, or brand...">
+    </div>
+    <div class="col-6 col-md-3">
+      <select class="form-select" name="category">
+        <option value="">All categories</option>
+        {% for c in categories %}<option value="{{ c }}" {% if cat == c %}selected{% endif %}>{{ c }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-md-2">
+      <select class="form-select" name="low">
+        <option value="">All stock</option>
+        <option value="1" {% if low %}selected{% endif %}>Low stock only</option>
+      </select>
+    </div>
+    <div class="col-12 col-md-2 d-grid">
+      <button class="btn btn-primary">Filter</button>
+    </div>
+  </form>
+</div>
+
+<div class="desktop-table-wrap panel p-0 overflow-hidden">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle">
+      <thead>
+        <tr>
+          <th>Product / SKU</th>
+          <th>Category / Brand</th>
+          <th>HSN / GST</th>
+          <th class="text-end">Price</th>
+          <th class="text-end">MRP</th>
+          <th class="text-end">Stock</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in page %}
+        <tr>
+          <td>
+            <a class="fw-semibold text-decoration-none" href="{% url 'product_detail' p.pk %}">{{ p.name }}</a>
+            <div class="small text-muted">{{ p.sku }}{% if p.barcode %} · Barcode: {{ p.barcode }}{% endif %}</div>
+          </td>
+          <td>
+            <div>{{ p.category|default:"—" }}</div>
+            <div class="small text-muted">{{ p.brand }}</div>
+          </td>
+          <td>
+            <div>{{ p.hsn_code|default:"—" }}</div>
+            <div class="small text-muted">GST {{ p.tax_rate|num }}%</div>
+          </td>
+          <td class="text-end num fw-semibold">₹{{ p.price|inr }} / {{ p.unit }}</td>
+          <td class="text-end num">{% if p.mrp %}₹{{ p.mrp|inr }}{% else %}—{% endif %}</td>
+          <td class="text-end num">
+            <span class="fw-semibold {% if p.is_low_stock %}text-warn{% endif %}">{{ p.stock|num }} {{ p.unit }}</span>
+            {% if p.is_low_stock %}<div><span class="badge text-bg-warning">Low (min {{ p.reorder_level|num }})</span></div>{% endif %}
+          </td>
+          <td class="text-end">
+            <a class="btn btn-outline-secondary btn-sm" href="{% url 'product_detail' p.pk %}">History</a>
+            <a class="btn btn-outline-primary btn-sm" href="{% url 'product_edit' p.pk %}">Edit</a>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="text-center py-4 text-muted">No products found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="mobile-cards-wrap">
+  {% for p in page %}
+  <a class="m-card" href="{% url 'product_detail' p.pk %}">
+    <div class="d-flex justify-content-between align-items-start gap-2">
+      <div class="min-w-0">
+        <div class="fw-semibold">{{ p.name }}</div>
+        <div class="small text-muted">{{ p.sku }} · ₹{{ p.price|inr }} / {{ p.unit }} · GST {{ p.tax_rate|num }}%</div>
+        {% if p.category %}<div class="small text-muted">{{ p.category }}</div>{% endif %}
+      </div>
+      <div class="text-end flex-shrink-0">
+        <div class="fw-semibold num {% if p.is_low_stock %}text-warn{% endif %}">{{ p.stock|num }} {{ p.unit }}</div>
+        {% if p.is_low_stock %}<span class="badge text-bg-warning">Low</span>{% endif %}
+      </div>
+    </div>
+  </a>
+  {% empty %}
+  <div class="empty">No products found. <a href="{% url 'product_new' %}">Add a product</a></div>
+  {% endfor %}
+</div>
+
+{% include "core/_pager.html" %}
+{% endblock %}

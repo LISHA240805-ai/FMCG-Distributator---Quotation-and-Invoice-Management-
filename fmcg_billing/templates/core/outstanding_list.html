@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Outstanding Balances{% endblock %}
+{% block heading %}Outstanding Balances{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Outstanding Balances &amp; Ageing</h1>
+    <p class="page-subtitle">Bill-wise ageing breakdown, customer-wise dues, and payment reminder actions.</p>
+  </div>
+  <a class="btn btn-primary" href="{% url 'payment_create' %}"><i class="bi bi-cash-coin"></i> Record Payment</a>
+</div>
+
+<div class="row g-2 mb-3">
+  <div class="col-6 col-md"><div class="kpi-card"><div class="kpi-label">Not yet due</div><div class="kpi-value fs-5">₹{{ buckets.current|inr }}</div></div></div>
+  <div class="col-6 col-md"><div class="kpi-card"><div class="kpi-label">1–30 days</div><div class="kpi-value fs-5 text-warn">₹{{ buckets.d1_30|inr }}</div></div></div>
+  <div class="col-6 col-md"><div class="kpi-card"><div class="kpi-label">31–60 days</div><div class="kpi-value fs-5 text-warn">₹{{ buckets.d31_60|inr }}</div></div></div>
+  <div class="col-6 col-md"><div class="kpi-card"><div class="kpi-label">61–90 days</div><div class="kpi-value fs-5 text-danger">₹{{ buckets.d61_90|inr }}</div></div></div>
+  <div class="col-12 col-md"><div class="kpi-card"><div class="kpi-label">90+ days</div><div class="kpi-value fs-5 text-danger">₹{{ buckets.d90_plus|inr }}</div></div></div>
+</div>
+
+<div class="panel mb-3">
+  <form class="row g-2 align-items-center" method="get">
+    <div class="col-12 col-md-7"><input class="form-control" type="search" name="q" value="{{ q }}" placeholder="Search customer or invoice #..."></div>
+    <div class="col-7 col-md-3">
+      <select class="form-select" name="overdue">
+        <option value="">All open bills</option>
+        <option value="1" {% if only_overdue %}selected{% endif %}>Overdue only</option>
+      </select>
+    </div>
+    <div class="col-5 col-md-2 d-grid"><button class="btn btn-primary">Filter</button></div>
+  </form>
+</div>
+
+<div class="row g-3">
+  <div class="col-12 col-lg-5">
+    <div class="panel h-100">
+      <h2 class="section-title">Customer-wise outstanding</h2>
+      {% for item in customer_totals %}
+      <div class="d-flex justify-content-between align-items-center py-2 border-bottom gap-2">
+        <div class="min-w-0">
+          <a class="fw-semibold text-decoration-none text-truncate d-block" href="{% url 'customer_detail' item.customer.pk %}">{{ item.customer.name }}</a>
+          <div class="small text-muted">{{ item.count }} open bill{{ item.count|pluralize }}{% if item.overdue > 0 %} · ₹{{ item.overdue|inr }} overdue{% endif %}</div>
+        </div>
+        <div class="text-end flex-shrink-0">
+          <div class="fw-bold num">₹{{ item.balance|inr }}</div>
+          {% if item.customer.phone %}
+          <a class="btn btn-outline-success btn-sm mt-1" href="tel:{{ item.customer.phone }}" title="Call customer"><i class="bi bi-telephone"></i> Remind</a>
+          {% endif %}
+        </div>
+      </div>
+      {% empty %}
+      <div class="empty">All customer balances are settled.</div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="col-12 col-lg-7">
+    <div class="panel h-100">
+      <h2 class="section-title">Invoice-wise open bills (Total ₹{{ total_outstanding|inr }})</h2>
+      {% for inv in invoices %}
+      <div class="d-flex justify-content-between align-items-center py-2 border-bottom gap-2">
+        <div>
+          <a class="fw-semibold text-decoration-none" href="{% url 'invoice_detail' inv.pk %}">{{ inv.number }}</a>
+          <span class="small text-muted">· {{ inv.customer.name }}</span>
+          <div class="small text-muted">Due {{ inv.due_date|date:"d M Y" }}{% if inv.days_overdue > 0 %} · <span class="text-danger fw-semibold">{{ inv.days_overdue }}d overdue</span>{% endif %}</div>
+        </div>
+        <div class="text-end flex-shrink-0">
+          <div class="fw-bold num">₹{{ inv.balance|inr }}</div>
+          <a class="btn btn-soft btn-sm mt-1" href="{% url 'invoice_detail' inv.pk %}">Collect</a>
+        </div>
+      </div>
+      {% empty %}
+      <div class="empty">No unpaid invoices found.</div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

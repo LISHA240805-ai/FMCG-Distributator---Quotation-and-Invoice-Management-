@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block title %}My Profile{% endblock %}
+{% block heading %}My Profile{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">My Profile &amp; Security</h1>
+    <p class="page-subtitle">Manage your personal details, password, active sessions, and theme preferences.</p>
+  </div>
+  <a href="{% url 'theme_settings' %}" class="btn btn-soft"><i class="bi bi-palette"></i> Theme Settings</a>
+</div>
+
+<div class="row g-3">
+  <div class="col-12 col-lg-4">
+    <div class="panel h-100">
+      <div class="d-flex align-items-center gap-3 mb-3">
+        {% if profile.avatar %}
+          <img src="{{ profile.avatar.url }}" alt="" class="rounded-circle object-fit-cover" width="64" height="64">
+        {% else %}
+          <div class="avatar-circle">{{ user.username|slice:":2"|upper }}</div>
+        {% endif %}
+        <div class="min-w-0">
+          <div class="fw-bold fs-5 text-truncate">{{ user.get_full_name|default:user.username }}</div>
+          <div class="small text-muted">@{{ user.username }}</div>
+          <span class="badge badge-soft-teal mt-1">{{ profile.get_role_display }}</span>
+        </div>
+      </div>
+
+      <dl class="detail-list mb-0">
+        <dt>Email</dt><dd>{{ user.email|default:"—" }}</dd>
+        <dt>Employee / Distributor ID</dt><dd>{{ profile.employee_id|default:"—" }}</dd>
+        {% if dist %}
+          <dt>Distributor Business</dt><dd>{{ dist.business_name }} ({{ dist.distributor_id }})</dd>
+          <dt>GSTIN</dt><dd>{{ dist.gstin|default:"Unregistered" }}</dd>
+        {% endif %}
+        <dt>Account Status</dt><dd>{% if user.is_active %}<span class="badge text-bg-success">Active</span>{% else %}<span class="badge text-bg-warning">Pending</span>{% endif %}</dd>
+        <dt>Date Joined</dt><dd>{{ user.date_joined|date:"d M Y" }}</dd>
+        <dt>Last Login</dt><dd>{{ user.last_login|date:"d M Y H:i"|default:"—" }}</dd>
+      </dl>
+    </div>
+  </div>
+
+  <div class="col-12 col-lg-8">
+    <div class="panel mb-3">
+      <h2 class="section-title">Edit Profile Details</h2>
+      <form method="post" enctype="multipart/form-data">
+        {% csrf_token %}
+        <input type="hidden" name="form_type" value="profile">
+        <div class="row g-2">
+          {% for field in pform %}
+          <div class="col-12 col-md-6">
+            <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+            {% for e in field.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+          </div>
+          {% endfor %}
+        </div>
+        <button class="btn btn-primary mt-3">Save Profile</button>
+      </form>
+    </div>
+
+    <div class="panel mb-3">
+      <h2 class="section-title">Change Password</h2>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="form_type" value="password">
+        <div class="row g-2">
+          {% for field in pwform %}
+          <div class="col-12 {% if field.name != 'old_password' %}col-md-6{% endif %}">
+            <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+            {% for e in field.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+          </div>
+          {% endfor %}
+        </div>
+        <button class="btn btn-outline-primary mt-3">Update Password</button>
+      </form>
+    </div>
+
+    <div class="panel">
+      <h2 class="section-title">Active Sessions</h2>
+      {% for s in sessions %}
+      <div class="d-flex justify-content-between align-items-center py-2 border-bottom gap-2">
+        <div class="small min-w-0">
+          <div class="fw-semibold">
+            {{ s.ip_address|default:"Unknown IP" }}
+            {% if s.session_key == current_skey %}<span class="badge badge-soft-teal ms-1">Current</span>{% endif %}
+          </div>
+          <div class="text-muted text-truncate">{{ s.user_agent|default:"Browser session" }} · Active {{ s.last_active|date:"d M H:i" }}</div>
+        </div>
+        {% if s.session_key != current_skey %}
+        <form method="post" action="{% url 'session_revoke' s.pk %}">{% csrf_token %}
+          <button class="btn btn-outline-danger btn-sm">Log out</button>
+        </form>
+        {% endif %}
+      </div>
+      {% empty %}
+      <div class="small text-muted">Current session active.</div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}Inventory{% endblock %}
+{% block heading %}Inventory &amp; Storage{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Inventory &amp; Storage</h1>
+    <p class="page-subtitle">Live stock balances, batch/expiry tracking, reorder alerts, and stock valuation.</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-primary" href="{% url 'stock_in' %}"><i class="bi bi-box-arrow-in-down"></i> Stock In</a>
+    <a class="btn btn-primary" href="{% url 'stock_out' %}"><i class="bi bi-box-arrow-up"></i> Stock Out</a>
+    <a class="btn btn-primary" href="{% url 'stock_movement_list' %}"><i class="bi bi-journal-text"></i> Ledger</a>
+  </div>
+</div>
+
+<div class="row g-2 g-md-3 mb-3">
+  <div class="col-6 col-md-4"><div class="kpi-card"><div class="kpi-label">Stock valuation</div><div class="kpi-value">₹{{ total_valuation|inr }}</div><div class="kpi-sub">At purchase / selling cost</div></div></div>
+  <div class="col-6 col-md-4"><a class="kpi-card" href="?status=low"><div class="kpi-label">Low-stock SKUs</div><div class="kpi-value {% if low_count %}text-warn{% endif %}">{{ low_count }}</div><div class="kpi-sub">At or below reorder level</div></a></div>
+  <div class="col-12 col-md-4"><a class="kpi-card" href="?status=out"><div class="kpi-label">Out-of-stock SKUs</div><div class="kpi-value {% if out_count %}text-danger{% endif %}">{{ out_count }}</div><div class="kpi-sub">Immediate replenishment needed</div></a></div>
+</div>
+
+<div class="panel mb-3">
+  <form class="row g-2 align-items-center" method="get">
+    <div class="col-12 col-md-5"><input class="form-control" type="search" name="q" value="{{ q }}" placeholder="Search product, SKU, or barcode..."></div>
+    <div class="col-6 col-md-3">
+      <select class="form-select" name="category">
+        <option value="">All categories</option>
+        {% for c in categories %}<option value="{{ c }}" {% if cat == c %}selected{% endif %}>{{ c }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-md-2">
+      <select class="form-select" name="status">
+        <option value="">All statuses</option>
+        <option value="low" {% if status == 'low' %}selected{% endif %}>Low stock</option>
+        <option value="out" {% if status == 'out' %}selected{% endif %}>Out of stock</option>
+      </select>
+    </div>
+    <div class="col-12 col-md-2 d-grid"><button class="btn btn-primary">Filter</button></div>
+  </form>
+</div>
+
+<div class="desktop-table-wrap panel p-0 overflow-hidden">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle">
+      <thead>
+        <tr>
+          <th>Product / SKU</th>
+          <th>Category</th>
+          <th>Batch / Expiry</th>
+          <th class="text-end">Current Stock</th>
+          <th class="text-end">Reorder</th>
+          <th class="text-end">Valuation</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in page %}
+        <tr>
+          <td><a class="fw-semibold text-decoration-none" href="{% url 'product_detail' p.pk %}">{{ p.name }}</a><div class="small text-muted">{{ p.sku }}</div></td>
+          <td>{{ p.category|default:"—" }}</td>
+          <td><div>{{ p.batch_number|default:"—" }}</div><div class="small text-muted">{% if p.expiry_date %}{{ p.expiry_date|date:"d M Y" }}{% endif %}</div></td>
+          <td class="text-end num">
+            <span class="fw-bold {% if p.stock <= 0 %}text-danger{% elif p.is_low_stock %}text-warn{% else %}text-success{% endif %}">{{ p.stock|num }} {{ p.unit }}</span>
+          </td>
+          <td class="text-end num">{{ p.reorder_level|num }}</td>
+          <td class="text-end num">₹{{ p.stock_value|inr }}</td>
+          <td class="text-end">
+            <a class="btn btn-outline-success btn-sm" href="{% url 'stock_in' %}?product={{ p.pk }}">+ In</a>
+            <a class="btn btn-outline-secondary btn-sm" href="{% url 'stock_out' %}?product={{ p.pk }}">- Out</a>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="text-center py-4 text-muted">No inventory items match your filter.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="mobile-cards-wrap">
+  {% for p in page %}
+  <div class="m-card">
+    <div class="d-flex justify-content-between align-items-start gap-2">
+      <div>
+        <a class="fw-semibold text-decoration-none text-body" href="{% url 'product_detail' p.pk %}">{{ p.name }}</a>
+        <div class="small text-muted">{{ p.sku }}{% if p.batch_number %} · Batch {{ p.batch_number }}{% endif %}</div>
+        <div class="small text-muted">Valuation: ₹{{ p.stock_value|inr }}</div>
+      </div>
+      <div class="text-end">
+        <div class="fw-bold num {% if p.stock <= 0 %}text-danger{% elif p.is_low_stock %}text-warn{% endif %}">{{ p.stock|num }} {{ p.unit }}</div>
+        <div class="small text-muted">Min {{ p.reorder_level|num }}</div>
+      </div>
+    </div>
+    <div class="d-flex gap-2 mt-2 pt-2 border-top">
+      <a class="btn btn-outline-success btn-sm flex-fill" href="{% url 'stock_in' %}?product={{ p.pk }}">+ Stock In</a>
+      <a class="btn btn-outline-secondary btn-sm flex-fill" href="{% url 'stock_out' %}?product={{ p.pk }}">- Stock Out</a>
+    </div>
+  </div>
+  {% empty %}
+  <div class="empty">No inventory items found.</div>
+  {% endfor %}
+</div>
+
+{% include "core/_pager.html" %}
+{% endblock %}

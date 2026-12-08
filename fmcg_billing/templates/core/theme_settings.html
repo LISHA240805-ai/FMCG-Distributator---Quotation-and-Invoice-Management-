@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}Theme Settings{% endblock %}
+{% block heading %}Appearance &amp; Theme{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Appearance &amp; Theme Settings</h1>
+    <p class="page-subtitle">Personalize your own Light/Dark mode and accent palette without affecting other users.</p>
+  </div>
+  <a href="{% url 'profile' %}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left"></i> Back to Profile</a>
+</div>
+
+<div class="row g-3">
+  <div class="col-12 col-lg-5">
+    <form method="post" id="theme-form" class="panel">
+      {% csrf_token %}
+      <div class="mb-3">
+        <label class="form-label" for="{{ form.theme_mode.id_for_label }}">Appearance Mode</label>
+        {{ form.theme_mode }}
+      </div>
+      <div class="mb-3">
+        <label class="form-label" for="{{ form.accent_theme.id_for_label }}">Accent Color Theme</label>
+        {{ form.accent_theme }}
+      </div>
+      <div class="d-flex flex-wrap gap-2">
+        <button type="submit" class="btn btn-primary flex-fill"><i class="bi bi-check2"></i> Save Theme</button>
+        <button type="submit" name="reset" value="1" class="btn btn-outline-secondary">Reset to Default</button>
+      </div>
+      <p class="small text-muted mt-3 mb-0">
+        Your preference is saved to your account in the database and automatically loaded after sign in.
+        Default is <strong>Blue + Teal (Light Mode)</strong>.
+      </p>
+    </form>
+  </div>
+
+  <div class="col-12 col-lg-7">
+    <div class="panel">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="section-title m-0">Live Theme Preview</h2>
+        <span class="badge badge-soft-teal" id="preview-mode-pill">{{ profile.get_theme_mode_display }} · {{ profile.get_accent_theme_display }}</span>
+      </div>
+      <div class="row g-2 mb-3">
+        <div class="col-6">
+          <div class="kpi-card kpi-hero">
+            <div class="kpi-label">Receivables</div>
+            <div class="kpi-value">₹42,850.00</div>
+            <div class="kpi-sub">Blue + Teal Preview</div>
+          </div>
+        </div>
+        <div class="col-6">
+          <div class="kpi-card">
+            <div class="kpi-label">Monthly Sales</div>
+            <div class="kpi-value">₹1,84,200.00</div>
+            <div class="kpi-sub">12 invoices paid</div>
+          </div>
+        </div>
+      </div>
+      <div class="d-flex flex-wrap gap-2">
+        <button type="button" class="btn btn-primary btn-sm">Primary Action</button>
+        <button type="button" class="btn btn-soft btn-sm">Secondary Teal</button>
+        <span class="badge text-bg-success align-self-center">Paid</span>
+        <span class="badge text-bg-teal align-self-center">Partially Paid</span>
+        <span class="badge text-bg-warning align-self-center">Pending</span>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  var modeEl = document.getElementById("{{ form.theme_mode.id_for_label }}");
+  var accEl = document.getElementById("{{ form.accent_theme.id_for_label }}");
+  var pill = document.getElementById("preview-mode-pill");
+  function applyPreview() {
+    var m = modeEl ? modeEl.value : "light";
+    var a = accEl ? accEl.value : "blue_teal";
+    var resolved = m === "system" ? (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light") : m;
+    document.documentElement.setAttribute("data-theme", resolved);
+    document.documentElement.setAttribute("data-accent", a);
+    if (pill && modeEl && accEl) {
+      pill.textContent = modeEl.options[modeEl.selectedIndex].text + " · " + accEl.options[accEl.selectedIndex].text;
+    }
+  }
+  if (modeEl) modeEl.addEventListener("change", applyPreview);
+  if (accEl) accEl.addEventListener("change", applyPreview);
+})();
+</script>
+{% endblock %}
