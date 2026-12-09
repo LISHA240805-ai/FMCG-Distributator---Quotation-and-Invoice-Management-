@@ -43,16 +43,38 @@ class Base(TestCase):
     def setUp(self):
         self.user = get_user_model().objects.create_user("u", password="p", is_staff=False)
         self.admin = get_user_model().objects.create_superuser("adm", "adm@example.com", "p")
+        for user in (self.user, self.admin):
+            if not hasattr(user, "distributor_account"):
+                DistributorAccount.objects.create(
+                    user=user,
+                    business_name=f"{user.username} Distributors",
+                    business_email=f"{user.username}@example.com",
+                    business_mobile="9999999999",
+                    business_address="Test Address",
+                    state="Tamil Nadu",
+                    district="Chennai",
+                    city="Chennai",
+                    pin_code="600001",
+                    owner_name=user.username,
+                    owner_email=f"{user.username}@example.com",
+                    owner_mobile="9999999999",
+                )
         self.cust = Customer.objects.create(
-            name="Test Store", phone="999", credit_limit=D("1000"), state="Tamil Nadu", gstin="33AAAPA1111A1Z1"
+            name="Test Store", phone="999", credit_limit=D("1000"), state="Tamil Nadu", gstin="33AAAPA1111A1Z1",
+            distributor=self.user.distributor_account,
+            created_by=self.user,
         )
         self.p1 = Product.objects.create(
             sku="A1", name="Biscuits", category="Snacks", hsn_code="1905",
             price=D("100"), purchase_price=D("80"), tax_rate=D("18"), stock=D("10"), reorder_level=D("3"),
+            distributor=self.user.distributor_account,
+            created_by=self.user,
         )
         self.p2 = Product.objects.create(
             sku="B2", name="Oil", category="Oils", hsn_code="1512",
             price=D("50.50"), purchase_price=D("40"), tax_rate=D("5"), stock=D("4"), reorder_level=D("5"),
+            distributor=self.user.distributor_account,
+            created_by=self.user,
         )
 
     def quote(self, lines=None, disc="0"):
@@ -177,6 +199,42 @@ class ConversionAndLedgerTests(Base):
         with self.assertRaises(BusinessError):
             services.stock_out(self.p1.pk, D("99"), reason="Damaged", user=self.admin)
 
+    def test_stock_views_update_inventory_and_reject_excess_out(self):
+        self.client.login(username="u", password="p")
+        r = self.client.post("/stock/in/", {
+            "product": self.p1.pk,
+            "qty": "5",
+            "batch_number": "B-2026",
+            "expiry_date": "2027-12-31",
+            "party_name": "Kaveri Suppliers",
+            "reference": "GRN-100",
+            "purchase_price": "75",
+            "purchase_date": timezone.localdate().isoformat(),
+            "invoice_number": "PINV-100",
+            "manufacturing_date": "2026-01-01",
+            "notes": "Opening inward",
+        })
+        self.assertEqual(r.status_code, 302)
+        self.p1.refresh_from_db()
+        self.assertEqual(self.p1.stock, D("15"))
+        mv = StockMovement.objects.get(movement_type=StockMovement.IN)
+        self.assertEqual(mv.party_name, "Kaveri Suppliers")
+        self.assertEqual(mv.purchase_price, D("75.00"))
+
+        r = self.client.post("/stock/out/", {
+            "product": self.p1.pk,
+            "qty": "99",
+            "reason": "Damaged Goods",
+            "party_name": "",
+            "reference": "ADJ-100",
+            "transaction_date": timezone.localdate().isoformat(),
+            "notes": "Excess removal",
+        })
+        self.assertEqual(r.status_code, 200)
+        self.p1.refresh_from_db()
+        self.assertEqual(self.p1.stock, D("15"))
+        self.assertEqual(StockMovement.objects.filter(movement_type=StockMovement.OUT).count(), 0)
+
     def test_credit_limit_warning(self):
         today = timezone.localdate()
         _, over = services.create_invoice(self.cust, [line(self.p1, 9)], D(0), today, today, user=self.user)
@@ -222,6 +280,60 @@ class PaymentTests(Base):
 
 
 class ViewAndPermissionTests(Base):
+    def test_authenticated_distributor_business_details_are_dynamic(self):
+        dist = self.user.distributor_account
+        dist.business_name = "Dynamic FMCG Hub"
+        dist.gstin = "33ABCDE1234F1Z5"
+        dist.business_email = "hub@example.com"
+        dist.business_mobile = "9876543210"
+        dist.business_address = "45 Test Market Road"
+        dist.state = "Tamil Nadu"
+        dist.save()
+        self.client.login(username="u", password="p")
+        quotation = self.client.get("/quotations/new/")
+        self.assertContains(quotation, "Dynamic FMCG Hub")
+        self.assertContains(quotation, "45 Test Market Road")
+        self.assertContains(quotation, "9876543210")
+        self.assertContains(quotation, "33ABCDE1234F1Z5")
+        self.assertNotContains(quotation, "Sri Murugan Distributors")
+        self.assertContains(self.client.get("/"), "Dynamic FMCG Hub")
+        self.assertEqual(dist.user_id, self.user.pk)
+
+    def test_two_logout_locations_use_secure_post_endpoint(self):
+        self.client.login(username="adm", password="p")
+        page = self.client.get("/")
+        self.assertContains(page, 'class="topbar-logout-button"')
+        self.assertContains(page, 'class="sidebar-logout-button"')
+        self.assertContains(page, 'action="/logout/"')
+        self.assertEqual(page.content.count(b'action="/logout/"'), 2)
+
+        response = self.client.post("/logout/")
+        self.assertRedirects(response, "/portal/")
+        self.assertFalse("_auth_user_id" in self.client.session)
+
+    def test_dashboard_hub_links_and_filters(self):
+        self.client.login(username="adm", password="p")
+        dashboard = self.client.get("/")
+        self.assertContains(dashboard, "/invoices/?status=today")
+        self.assertContains(dashboard, "/quotations/?status=pending")
+        self.assertContains(dashboard, "/inventory/?status=low")
+        self.assertContains(dashboard, "/inventory/?status=expiry")
+        self.assertContains(dashboard, "/outstanding/?overdue=1")
+        self.assertContains(dashboard, "/stock/movements/?type=in")
+        self.assertContains(dashboard, "/stock/movements/?type=out")
+        self.assertContains(dashboard, "Create Invoice")
+        self.assertContains(dashboard, "Record Payment")
+
+        low_inventory = self.client.get("/inventory/", {"status": "low"})
+        self.assertEqual(low_inventory.status_code, 200)
+        pending_quotes = self.client.get("/quotations/", {"status": "pending"})
+        self.assertEqual(pending_quotes.status_code, 200)
+        today_invoices = self.client.get("/invoices/", {"status": "today"})
+        self.assertEqual(today_invoices.status_code, 200)
+        overdue = self.client.get("/outstanding/", {"overdue": "1"})
+        self.assertEqual(overdue.status_code, 200)
+        stock_in = self.client.get("/stock/movements/", {"type": "in"})
+        self.assertEqual(stock_in.status_code, 200)
     def test_application_chrome_uses_generic_branding(self):
         BusinessSettings.objects.create(name="Sri Murugan Distributors")
         self.client.login(username="adm", password="p")
@@ -229,8 +341,10 @@ class ViewAndPermissionTests(Base):
         dashboard = self.client.get("/")
         self.assertContains(dashboard, "FMCG Distributor Management System")
         self.assertContains(dashboard, "Management System")
-        self.assertContains(dashboard, "Smart Distribution, Quotations and Invoice Management")
+        self.assertContains(dashboard, "adm Distributors")
         self.assertNotContains(dashboard, "Sri Murugan Distributors")
+        self.assertNotContains(dashboard, "kpi-hero")
+        self.assertContains(dashboard, 'class="kpi-value text-danger"')
 
         manifest = self.client.get("/manifest.json").json()
         self.assertEqual(manifest["name"], "FMCG Distributor Management System")
@@ -245,7 +359,9 @@ class ViewAndPermissionTests(Base):
         portal = self.client.get("/")
         self.assertEqual(portal.status_code, 200)
         self.assertContains(portal, "Welcome to Your Distributor Portal")
+        self.assertContains(portal, "btn-portal-login")
         self.assertContains(portal, "Register Your Business")
+        self.assertContains(portal, "btn-register-business")
         self.assertNotContains(portal, "Pending Approval")
 
         login = self.client.get("/distributor/login/")
@@ -269,21 +385,25 @@ class ViewAndPermissionTests(Base):
 
     def test_admin_permissions_enforced(self):
         self.client.login(username="u", password="p")
-        for url in ["/users/", "/users/new/", "/business-profile/", "/settings/"]:
+        for url in ["/users/", "/users/new/"]:
             self.assertEqual(self.client.get(url).status_code, 403, url)
+        for url in ["/business-profile/", "/settings/"]:
+            self.assertRedirects(self.client.get(url), "/profile/")
         dash = self.client.get("/")
         self.assertNotContains(dash, "/users/")
 
         self.client.login(username="adm", password="p")
-        for url in ["/users/", "/users/new/", "/business-profile/", "/settings/"]:
-            self.assertEqual(self.client.get(url).status_code, 200, url)
+        for url in ["/users/", "/users/new/"]:
+            self.assertEqual(self.client.get(url).status_code, 403, url)
+        for url in ["/business-profile/", "/settings/"]:
+            self.assertRedirects(self.client.get(url), "/profile/")
         dash_adm = self.client.get("/")
-        self.assertContains(dash_adm, "/users/")
+        self.assertNotContains(dash_adm, "/users/")
 
     def test_pages_and_pdfs_render(self):
-        self.client.login(username="adm", password="p")
+        self.client.login(username="u", password="p")
         q = self.quote()
-        inv, _ = services.convert_quotation(q, self.admin)
+        inv, _ = services.convert_quotation(q, self.user)
         for url in [
             "/", "/quotations/", f"/quotations/{q.pk}/", f"/quotations/{q.pk}/pdf/", "/quotations/new/",
             "/invoices/", f"/invoices/{inv.pk}/", f"/invoices/{inv.pk}/pdf/", "/invoices/new/",
@@ -295,6 +415,8 @@ class ViewAndPermissionTests(Base):
         ]:
             r = self.client.get(url)
             self.assertEqual(r.status_code, 200, url)
+        self.assertContains(self.client.get("/payments/"), 'class="btn btn-primary" href="/outstanding/"')
+        self.assertContains(self.client.get("/outstanding/"), 'class="btn btn-primary" href="/outstanding/"')
         self.assertEqual(self.client.get(f"/invoices/{inv.pk}/pdf/")["Content-Type"], "application/pdf")
 
     def _post_items(self, extra=None):
@@ -380,7 +502,7 @@ class ViewAndPermissionTests(Base):
             "low_stock_alerts": "on",
         })
         self.assertEqual(r.status_code, 302)
-        self.assertEqual(BusinessSettings.get_solo().name, "Kaveri Distributors")
+        self.assertNotEqual(BusinessSettings.get_solo().name, "Kaveri Distributors")
 
 
 class DistributorAuthAndThemeTests(Base):
@@ -415,14 +537,15 @@ class DistributorAuthAndThemeTests(Base):
         }))
         self.assertEqual(r_short.status_code, 200)
         self.assertContains(r_short, "12 characters")
-        self.assertEqual(DistributorAccount.objects.count(), 0)
+        initial_dist_count = DistributorAccount.objects.count()
 
         # Valid registration creates immediately active Distributor & redirects to Sign In
         r_ok = self.client.post("/distributor/register/", self._reg_payload())
         self.assertEqual(r_ok.status_code, 302)
         self.assertEqual(r_ok["Location"], "/distributor/login/")
         self.assertEqual(len(mail.outbox), 0)
-        dist = DistributorAccount.objects.get()
+        dist = DistributorAccount.objects.get(user__username="karthik_dist")
+        self.assertEqual(DistributorAccount.objects.count(), initial_dist_count + 1)
         self.assertRegex(dist.distributor_id, r"^DIST-\d{4}-\d{5}$")
         self.assertTrue(dist.user.is_active)
         self.assertFalse(dist.user.is_superuser)
@@ -436,16 +559,18 @@ class DistributorAuthAndThemeTests(Base):
         # Repeated duplicate submission blocked
         repeated = self.client.post("/distributor/register/", self._reg_payload())
         self.assertEqual(repeated.status_code, 200)
-        self.assertEqual(DistributorAccount.objects.count(), 1)
+        self.assertEqual(DistributorAccount.objects.count(), initial_dist_count + 1)
 
-        # Sign in immediately with Distributor ID -> redirects to Distributor Profile
+        # Sign in immediately with Distributor ID -> redirects to the dashboard
         r_login_ok = self.client.post("/distributor/login/", {
             "username": dist.distributor_id,
             "password": "StrongDistPassword#2026",
             "remember_me": "on",
         })
         self.assertEqual(r_login_ok.status_code, 302)
-        self.assertEqual(r_login_ok["Location"], "/distributor/profile/")
+        self.assertEqual(r_login_ok["Location"], "/")
+        dashboard = self.client.get("/")
+        self.assertContains(dashboard, "Distributor Dashboard")
         prof_page = self.client.get("/distributor/profile/")
         self.assertEqual(prof_page.status_code, 200)
         self.assertContains(prof_page, dist.distributor_id)
@@ -482,7 +607,7 @@ class DistributorAuthAndThemeTests(Base):
             "password": "StrongDistPassword#2026",
         })
         self.assertEqual(r_login_username.status_code, 302)
-        self.assertEqual(r_login_username["Location"], "/distributor/profile/")
+        self.assertEqual(r_login_username["Location"], "/")
         self.client.logout()
 
         r_login_email = self.client.post("/distributor/login/", {
@@ -490,7 +615,7 @@ class DistributorAuthAndThemeTests(Base):
             "password": "StrongDistPassword#2026",
         })
         self.assertEqual(r_login_email.status_code, 302)
-        self.assertEqual(r_login_email["Location"], "/distributor/profile/")
+        self.assertEqual(r_login_email["Location"], "/")
 
     def test_login_throttling_and_generic_error(self):
         for _ in range(5):
@@ -521,6 +646,7 @@ class DistributorAuthAndThemeTests(Base):
         self.client.post("/distributor/login/", {"username": "delta_dist", "password": "StrongDistPassword#2026"})
         page = self.client.get("/distributor/profile/")
         self.assertEqual(page.status_code, 200)
+        self.assertNotContains(page, "Theme Settings")
         self.assertContains(page, "Delta Enterprises")
         self.assertContains(page, "Meena Devi")
         self.assertNotContains(page, "Cauvery Wholesale Traders")
@@ -533,7 +659,8 @@ class DistributorAuthAndThemeTests(Base):
         profile.save(update_fields=["theme_mode", "accent_theme"])
 
         self.client.login(username="u", password="p")
-        self.assertEqual(self.client.get("/profile/theme/").status_code, 404)
+        retired_page = self.client.get("/profile/theme/")
+        self.assertRedirects(retired_page, "/profile/")
         page_u = self.client.get("/")
         self.assertContains(page_u, 'data-theme="dark" data-accent="indigo"')
         self.assertNotContains(page_u, "Theme Settings")
@@ -548,6 +675,21 @@ class DistributorAuthAndThemeTests(Base):
 
     def test_profile_audit_logs_and_invoice_cancel(self):
         self.client.login(username="adm", password="p")
+        if not hasattr(self.admin, "distributor_account"):
+            DistributorAccount.objects.create(
+                user=self.admin,
+                business_name="Test Distributor",
+                business_email="dist@example.com",
+                business_mobile="9999999999",
+                business_address="Test Address",
+                state="Tamil Nadu",
+                district="Test",
+                city="Test",
+                pin_code="600001",
+                owner_name="Raja Owner",
+                owner_email="dist@example.com",
+                owner_mobile="9999999999",
+            )
         self.client.post("/profile/", {
             "form_type": "profile",
             "first_name": "Raja",

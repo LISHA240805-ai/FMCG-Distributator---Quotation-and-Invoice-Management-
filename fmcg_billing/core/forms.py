@@ -21,6 +21,22 @@ from .models import (
 User = get_user_model()
 
 
+def validate_distributor_password(password):
+    if len(password) < 12:
+        raise forms.ValidationError("Password must be at least 12 characters.")
+    missing = []
+    if not any(c.isupper() for c in password):
+        missing.append("an uppercase letter")
+    if not any(c.islower() for c in password):
+        missing.append("a lowercase letter")
+    if not any(c.isdigit() for c in password):
+        missing.append("a number")
+    if not any(not c.isalnum() for c in password):
+        missing.append("a special character")
+    if missing:
+        raise forms.ValidationError("Password must include " + ", ".join(missing) + ".")
+
+
 class StyledModelForm(forms.ModelForm):
     def __init__(self, *a, **kw):
         super().__init__(*a, **kw)
@@ -268,16 +284,21 @@ class StockInForm(StyledForm):
     expiry_date = forms.DateField(required=False, widget=DateInput())
     party_name = forms.CharField(required=False, max_length=150, label="Supplier / Source")
     reference = forms.CharField(required=False, max_length=80, label="Reference / GRN / PO #")
+    purchase_price = forms.DecimalField(required=False, min_value=0, max_digits=12, decimal_places=2, label="Purchase Price")
+    purchase_date = forms.DateField(required=False, widget=DateInput(), initial=date.today)
+    invoice_number = forms.CharField(required=False, max_length=80, label="Supplier Invoice Number")
+    manufacturing_date = forms.DateField(required=False, widget=DateInput())
+    supporting_document = forms.FileField(required=False, label="Supporting Document")
     notes = forms.CharField(required=False, widget=forms.Textarea(attrs={"rows": 2}))
 
 
 class StockOutForm(StyledForm):
     REASONS = [
-        ("Damaged", "Damaged goods"),
-        ("Expired", "Expired stock"),
-        ("Sample / Promo", "Sample / Promo"),
-        ("Internal use", "Internal use"),
-        ("Audit adjustment", "Audit adjustment"),
+        ("Confirmed Sales", "Confirmed Sales"),
+        ("Damaged Goods", "Damaged Goods"),
+        ("Expired Products", "Expired Products"),
+        ("Return to Supplier", "Return to Supplier"),
+        ("Stock Transfer", "Stock Transfer"),
         ("Other", "Other"),
     ]
     product = forms.ModelChoiceField(queryset=Product.objects.all())
@@ -288,6 +309,7 @@ class StockOutForm(StyledForm):
     reason = forms.ChoiceField(choices=REASONS)
     party_name = forms.CharField(required=False, max_length=150, label="Recipient / Party (optional)")
     reference = forms.CharField(required=False, max_length=80, label="Reference #")
+    transaction_date = forms.DateField(required=False, widget=DateInput(), initial=date.today)
     notes = forms.CharField(required=False, widget=forms.Textarea(attrs={"rows": 2}))
 
 
@@ -307,39 +329,6 @@ class BusinessSettingsForm(StyledModelForm):
 
     def clean_gstin(self):
         return self.cleaned_data["gstin"].strip().upper()
-
-
-class UserManageForm(StyledModelForm):
-    password = forms.CharField(
-        required=False,
-        widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
-        help_text="Required for new user; leave blank when editing to keep current password.",
-    )
-    role = forms.ChoiceField(
-        choices=[("billing", "Billing / Sales Staff"), ("admin", "Admin / Manager")],
-        help_text="Admin / Manager can manage users and business settings.",
-    )
-
-    class Meta:
-        model = User
-        fields = ["username", "first_name", "last_name", "email", "is_active"]
-
-    def __init__(self, *a, **kw):
-        super().__init__(*a, **kw)
-        if not self.instance.pk:
-            self.fields["password"].required = True
-        if self.instance.pk and not self.is_bound:
-            self.fields["role"].initial = "admin" if self.instance.is_staff else "billing"
-
-    def save(self, commit=True):
-        u = super().save(commit=False)
-        u.is_staff = self.cleaned_data["role"] == "admin"
-        pwd = self.cleaned_data.get("password")
-        if pwd:
-            u.set_password(pwd)
-        if commit:
-            u.save()
-        return u
 
 
 class DistributorLoginForm(StyledForm):
@@ -375,15 +364,15 @@ class DistributorRegistrationForm(StyledForm):
     owner_name = forms.CharField(max_length=150, label="Owner's Full Name")
     owner_email = forms.EmailField(label="Owner Email Address")
     owner_mobile = forms.CharField(max_length=20, label="Owner Mobile Number", widget=forms.TextInput(attrs={"inputmode": "tel"}))
-    username = forms.CharField(max_length=150, label="Username", widget=forms.TextInput(attrs={"autocapitalize": "none"}))
+    username = forms.CharField(max_length=150, label="Username", widget=forms.TextInput(attrs={"autocapitalize": "none", "autocomplete": "username"}))
     password = forms.CharField(
         label="Create Password",
-        widget=forms.PasswordInput(attrs={"autocomplete": "new-password", "placeholder": "Minimum 12 characters"}),
+        widget=forms.PasswordInput(attrs={"autocomplete": "new-password", "placeholder": "Minimum 12 characters", "data-password-primary": "1"}),
         help_text="Minimum 12 characters; avoid common passwords or personal details.",
     )
     confirm_password = forms.CharField(
         label="Confirm Password",
-        widget=forms.PasswordInput(attrs={"autocomplete": "new-password", "placeholder": "Re-enter your password"}),
+        widget=forms.PasswordInput(attrs={"autocomplete": "new-password", "placeholder": "Re-enter your password", "data-password-confirm": "1"}),
     )
 
     def clean_username(self):
@@ -413,6 +402,10 @@ class DistributorRegistrationForm(StyledForm):
         if pwd and cpwd and pwd != cpwd:
             self.add_error("confirm_password", "Passwords do not match.")
         if pwd:
+            try:
+                validate_distributor_password(pwd)
+            except forms.ValidationError as exc:
+                self.add_error("password", exc)
             temp_user = User(
                 username=data.get("username", ""),
                 email=data.get("owner_email", ""),
@@ -483,8 +476,25 @@ class DistributorProfileEditForm(StyledForm):
 class StyledPasswordChangeForm(PasswordChangeForm):
     def __init__(self, *a, **kw):
         super().__init__(*a, **kw)
-        for f in self.fields.values():
+        for field_name, f in self.fields.items():
             f.widget.attrs.setdefault("class", "form-control")
+            f.widget.attrs.setdefault("autocomplete", "current-password" if field_name == "old_password" else "new-password")
+            if field_name == "new_password1":
+                f.widget.attrs.setdefault("data-password-primary", "1")
+            if field_name == "new_password2":
+                f.widget.attrs.setdefault("data-password-confirm", "1")
+
+    def clean_new_password1(self):
+        password = self.cleaned_data.get("new_password1")
+        if password:
+            validate_distributor_password(password)
+        return password
+
+    def clean_new_password2(self):
+        password = super().clean_new_password2()
+        if password:
+            validate_distributor_password(password)
+        return password
 
 
 class StyledPasswordResetForm(PasswordResetForm):
@@ -497,5 +507,16 @@ class StyledPasswordResetForm(PasswordResetForm):
 class StyledSetPasswordForm(SetPasswordForm):
     def __init__(self, *a, **kw):
         super().__init__(*a, **kw)
-        for f in self.fields.values():
+        for field_name, f in self.fields.items():
             f.widget.attrs.setdefault("class", "form-control")
+            f.widget.attrs.setdefault("autocomplete", "new-password")
+            if field_name == "new_password1":
+                f.widget.attrs.setdefault("data-password-primary", "1")
+            if field_name == "new_password2":
+                f.widget.attrs.setdefault("data-password-confirm", "1")
+
+    def clean_new_password2(self):
+        password = super().clean_new_password2()
+        if password:
+            validate_distributor_password(password)
+        return password

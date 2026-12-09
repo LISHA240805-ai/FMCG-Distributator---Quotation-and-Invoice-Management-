@@ -47,7 +47,6 @@ from .forms import (
     StockInForm,
     StockOutForm,
     StyledPasswordChangeForm,
-    UserManageForm,
 )
 from .models import (
     AuditLog,
@@ -72,10 +71,31 @@ from .utils import q2
 User = get_user_model()
 
 
+def _current_distributor(request):
+    return getattr(getattr(request, "user", None), "distributor_account", None)
+
+
+def _owned_customers(request):
+    dist = _current_distributor(request)
+    qs = Customer.objects.all()
+    if dist is None:
+        return qs.none()
+    return qs.filter(distributor=dist)
+
+
+def _owned_products(request):
+    dist = _current_distributor(request)
+    qs = Product.objects.all()
+    if dist is None:
+        return qs.none()
+    return qs.filter(distributor=dist)
+
+
 def staff_required(view_func):
     @wraps(view_func)
     def _wrapped(request, *args, **kwargs):
-        if not (request.user.is_staff or request.user.is_superuser):
+        is_distributor = hasattr(request.user, "distributor_account")
+        if not is_distributor:
             return HttpResponseForbidden("You do not have permission to access this module.")
         return view_func(request, *args, **kwargs)
     return _wrapped
@@ -171,8 +191,6 @@ def home_or_portal(request):
 
 def login_view(request):
     if request.user.is_authenticated:
-        if hasattr(request.user, "distributor_account"):
-            return redirect("distributor_profile")
         return redirect("dashboard")
     form = DistributorLoginForm(request.POST or None)
     registered_distributor_id = request.session.get("registered_distributor_id", "")
@@ -208,8 +226,6 @@ def login_view(request):
                         },
                     )
                 services.log_audit(user, "login_success", f"Signed in ({user.username})", request=request)
-                if hasattr(user, "distributor_account") or (profile and profile.role == UserProfile.ROLE_OWNER):
-                    return redirect("distributor_profile")
                 if next_url and url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()}):
                     return redirect(next_url)
                 return redirect("dashboard")
@@ -415,16 +431,25 @@ def dashboard(request):
         return redirect("login")
 
     today = timezone.localdate()
-    active_inv = Invoice.objects.filter(is_cancelled=False)
+    overview_period = request.GET.get("period", "month")
+    if overview_period == "week":
+        period_start = today - timedelta(days=today.weekday())
+    elif overview_period == "year":
+        period_start = today.replace(month=1, day=1)
+    else:
+        overview_period = "month"
+        period_start = today.replace(day=1)
+
+    active_inv = Invoice.objects.filter(created_by=request.user, is_cancelled=False)
     today_sales = active_inv.filter(date=today).aggregate(t=Sum("total"))["t"] or ZERO
     month_sales = (
         active_inv.filter(date__year=today.year, date__month=today.month).aggregate(t=Sum("total"))["t"] or ZERO
     )
     total_sales = active_inv.aggregate(t=Sum("total"))["t"] or ZERO
-    payments_received = Payment.objects.filter(is_reversed=False, invoice__is_cancelled=False).aggregate(t=Sum("amount"))["t"] or ZERO
-    total_quotations = Quotation.objects.count()
-    pending_quotations = Quotation.objects.filter(status__in=[Quotation.DRAFT, Quotation.PENDING, Quotation.SENT]).count()
-    accepted_quotations = Quotation.objects.filter(status=Quotation.ACCEPTED).count()
+    payments_received = Payment.objects.filter(created_by=request.user, is_reversed=False, invoice__is_cancelled=False).aggregate(t=Sum("amount"))["t"] or ZERO
+    total_quotations = Quotation.objects.filter(created_by=request.user).count()
+    pending_quotations = Quotation.objects.filter(created_by=request.user, status__in=[Quotation.DRAFT, Quotation.PENDING, Quotation.SENT]).count()
+    accepted_quotations = Quotation.objects.filter(created_by=request.user, status=Quotation.ACCEPTED).count()
 
     inv_qs = Invoice.objects.active().with_balance()
     total_invoices = inv_qs.count()
@@ -432,16 +457,71 @@ def dashboard(request):
     unpaid_invoices = inv_qs.filter(balance_amt__gt=0).count()
     overdue_count = inv_qs.filter(balance_amt__gt=0, due_date__lt=today).count()
 
-    low_qs = Product.objects.filter(stock__lte=F("reorder_level")).order_by("stock", "name")
+    low_qs = _owned_products(request).filter(stock__lte=F("reorder_level")).order_by("stock", "name")
     near_expiry_cutoff = today + timedelta(days=30)
-    near_expiry_qs = Product.objects.filter(expiry_date__isnull=False, expiry_date__lte=near_expiry_cutoff).order_by("expiry_date")
+    near_expiry_qs = _owned_products(request).filter(expiry_date__isnull=False, expiry_date__lte=near_expiry_cutoff).order_by("expiry_date")
     recent_invoices = inv_qs.select_related("customer").order_by("-date", "-number")[:6]
-    recent_quotations = Quotation.objects.select_related("customer").order_by("-date", "-number")[:6]
-    recent_payments = Payment.objects.filter(is_reversed=False).select_related("invoice", "invoice__customer").order_by("-date", "-id")[:6]
+    recent_quotations = Quotation.objects.filter(created_by=request.user).select_related("customer").order_by("-date", "-number")[:6]
+    recent_payments = Payment.objects.filter(created_by=request.user, is_reversed=False).select_related("invoice", "invoice__customer").order_by("-date", "-id")[:6]
+    recent_stock_movements = StockMovement.objects.filter(created_by=request.user).select_related("product", "created_by").order_by("-created_at", "-id")[:6]
+    recent_customers = _owned_customers(request).filter(is_active=True).order_by("-id")[:6]
+    total_stock = _owned_products(request).aggregate(t=Sum("stock"))["t"] or ZERO
+
+    period_invoices = active_inv.filter(date__gte=period_start, date__lte=today)
+    period_sales = period_invoices.aggregate(t=Sum("total"))["t"] or ZERO
+    period_collected = Payment.objects.filter(
+        created_by=request.user,
+        is_reversed=False,
+        invoice__is_cancelled=False,
+        date__gte=period_start,
+        date__lte=today,
+    ).aggregate(t=Sum("amount"))["t"] or ZERO
+    period_purchases = ZERO
+    period_purchase_movements = StockMovement.objects.filter(
+        created_by=request.user,
+        movement_type=StockMovement.IN,
+        created_at__date__gte=period_start,
+        created_at__date__lte=today,
+        purchase_price__gt=0,
+    )
+    for movement in period_purchase_movements.only("purchase_price", "qty_added"):
+        period_purchases += movement.purchase_price * movement.qty_added
+    period_purchases = q2(period_purchases)
+    if period_sales:
+        period_purchase_ratio = min(100, int((period_purchases / period_sales) * 100))
+    else:
+        period_purchase_ratio = 0
+    period_outstanding = period_invoices.with_balance().aggregate(t=Sum("balance_amt"))["t"] or ZERO
+
+    top_product_rows = (
+        InvoiceItem.objects.filter(
+            invoice__created_by=request.user,
+            invoice__is_cancelled=False,
+            invoice__date__gte=period_start,
+            invoice__date__lte=today,
+        )
+        .values("product_id")
+        .annotate(units=Sum("qty"), sales=Sum(F("qty") * F("price")))
+        .order_by("-units")[:5]
+    )
+    top_products = []
+    top_product_ids = [row["product_id"] for row in top_product_rows]
+    product_map = {p.pk: p for p in Product.objects.filter(pk__in=top_product_ids)}
+    top_units_max = max([row["units"] or ZERO for row in top_product_rows], default=ZERO)
+    for row in top_product_rows:
+        product = product_map.get(row["product_id"])
+        if not product:
+            continue
+        top_products.append({
+            "product": product,
+            "units": row["units"] or ZERO,
+            "sales": q2(row["sales"] or ZERO),
+            "performance": int((row["units"] or ZERO) / top_units_max * 100) if top_units_max else 0,
+        })
 
     expiring_cutoff = today + timedelta(days=3)
     expiring_quotations = (
-        Quotation.objects.filter(status__in=[Quotation.DRAFT, Quotation.PENDING, Quotation.SENT], valid_until__lte=expiring_cutoff)
+        Quotation.objects.filter(created_by=request.user, status__in=[Quotation.DRAFT, Quotation.PENDING, Quotation.SENT], valid_until__lte=expiring_cutoff)
         .select_related("customer")
         .order_by("valid_until")[:5]
     )
@@ -467,7 +547,7 @@ def dashboard(request):
 
     # Top customers with outstanding balances
     cust_balances = []
-    for c in Customer.objects.filter(is_active=True):
+    for c in _owned_customers(request).filter(is_active=True):
         bal = c.outstanding
         if bal > 0:
             cust_balances.append({"customer": c, "outstanding": bal, "over_limit": c.over_credit_limit})
@@ -485,9 +565,20 @@ def dashboard(request):
         "paid_invoices": paid_invoices,
         "unpaid_invoices": unpaid_invoices,
         "overdue_count": overdue_count,
-        "outstanding": services.total_outstanding(),
-        "total_customers": Customer.objects.filter(is_active=True).count(),
-        "total_products": Product.objects.count(),
+        "outstanding": services.total_outstanding(request.user),
+        "total_customers": _owned_customers(request).filter(is_active=True).count(),
+        "total_products": _owned_products(request).count(),
+        "total_stock": total_stock,
+        "stock_in_count": StockMovement.objects.filter(created_by=request.user, movement_type=StockMovement.IN).count(),
+        "stock_out_count": StockMovement.objects.filter(created_by=request.user, movement_type=StockMovement.OUT).count(),
+        "recent_stock_movements": recent_stock_movements,
+        "top_products": top_products,
+        "overview_period": overview_period,
+        "period_sales": period_sales,
+        "period_purchases": period_purchases,
+        "period_purchase_ratio": period_purchase_ratio,
+        "period_collected": period_collected,
+        "period_outstanding": period_outstanding,
         "low_count": low_qs.count(),
         "low_products": low_qs[:6],
         "near_expiry_count": near_expiry_qs.count(),
@@ -495,6 +586,7 @@ def dashboard(request):
         "recent": recent_invoices,
         "recent_quotations": recent_quotations,
         "recent_payments": recent_payments,
+        "recent_customers": recent_customers,
         "expiring_quotations": expiring_quotations,
         "trend_days": trend_days,
         "trend_labels_json": [d["label"] for d in trend_days],
@@ -570,7 +662,7 @@ def session_revoke_view(request, pk):
 def customer_list(request):
     q = request.GET.get("q", "").strip()
     flt = request.GET.get("filter", "")
-    qs = Customer.objects.all()
+    qs = _owned_customers(request)
     if q:
         qs = qs.filter(Q(name__icontains=q) | Q(phone__icontains=q) | Q(gstin__icontains=q) | Q(email__icontains=q))
     if flt == "owes":
@@ -585,7 +677,7 @@ def customer_list(request):
 
 
 def customer_detail(request, pk):
-    c = get_object_or_404(Customer, pk=pk)
+    c = get_object_or_404(_owned_customers(request), pk=pk)
     invoices = c.invoices.with_balance().order_by("-date", "-number")[:15]
     quotations = c.quotations.order_by("-date", "-number")[:15]
     payments = Payment.objects.filter(invoice__customer=c).select_related("invoice").order_by("-date", "-id")[:15]
@@ -602,10 +694,15 @@ def customer_detail(request, pk):
 
 
 def customer_form(request, pk=None):
-    obj = get_object_or_404(Customer, pk=pk) if pk else None
+    obj = get_object_or_404(_owned_customers(request), pk=pk) if pk else None
     form = CustomerForm(request.POST or None, instance=obj)
     if request.method == "POST" and form.is_valid():
         c = form.save()
+        dist = _current_distributor(request)
+        if dist:
+            c.distributor = dist
+            c.created_by = request.user
+            c.save(update_fields=["distributor", "created_by"])
         messages.success(request, f"Customer {c.name} saved.")
         return redirect("customer_detail", pk=c.pk)
     return render(request, "core/form.html", {
@@ -618,7 +715,7 @@ def customer_form(request, pk=None):
 
 @require_POST
 def customer_delete(request, pk):
-    c = get_object_or_404(Customer, pk=pk)
+    c = get_object_or_404(_owned_customers(request), pk=pk)
     try:
         c.delete()
         messages.success(request, f"Customer {c.name} deleted.")
@@ -664,7 +761,7 @@ def product_list(request):
     q = request.GET.get("q", "").strip()
     cat = request.GET.get("category", "").strip()
     low = request.GET.get("low", "")
-    qs = Product.objects.all()
+    qs = _owned_products(request)
     if q:
         qs = qs.filter(Q(name__icontains=q) | Q(sku__icontains=q) | Q(barcode__icontains=q) | Q(brand__icontains=q))
     if cat:
@@ -679,17 +776,22 @@ def product_list(request):
 
 
 def product_detail(request, pk):
-    p = get_object_or_404(Product, pk=pk)
+    p = get_object_or_404(_owned_products(request), pk=pk)
     sales = InvoiceItem.objects.filter(product=p).select_related("invoice", "invoice__customer").order_by("-invoice__date", "-id")[:20]
     movements = p.stock_movements.select_related("created_by")[:20]
     return render(request, "core/product_detail.html", {"p": p, "sales": sales, "movements": movements})
 
 
 def product_form(request, pk=None):
-    obj = get_object_or_404(Product, pk=pk) if pk else None
+    obj = get_object_or_404(_owned_products(request), pk=pk) if pk else None
     form = ProductForm(request.POST or None, instance=obj)
     if request.method == "POST" and form.is_valid():
         p = form.save()
+        dist = _current_distributor(request)
+        if dist:
+            p.distributor = dist
+            p.created_by = request.user
+            p.save(update_fields=["distributor", "created_by"])
         messages.success(request, f"Product {p.name} saved.")
         return redirect("product_list")
     return render(request, "core/form.html", {
@@ -703,7 +805,7 @@ def product_form(request, pk=None):
 
 @require_POST
 def product_delete(request, pk):
-    p = get_object_or_404(Product, pk=pk)
+    p = get_object_or_404(_owned_products(request), pk=pk)
     try:
         p.delete()
         messages.success(request, f"Product {p.name} deleted.")
@@ -738,8 +840,13 @@ def product_import(request):
             valid_units = {u[0] for u in Product.UNITS}
             if unit not in valid_units:
                 unit = "piece"
+            dist = _current_distributor(request)
+            if dist is None:
+                messages.error(request, "Complete your distributor profile before importing products.")
+                return redirect("distributor_profile")
             _, is_new = Product.objects.update_or_create(
                 sku=sku,
+                distributor=dist,
                 defaults={
                     "name": name,
                     "category": (row.get("category") or "").strip(),
@@ -753,6 +860,7 @@ def product_import(request):
                     "stock": stock,
                     "reorder_level": reorder,
                     "barcode": (row.get("barcode") or "").strip(),
+                    "created_by": request.user,
                 },
             )
             if is_new:
@@ -774,7 +882,10 @@ def product_import_sample(request):
 
 
 # ---------------------------------------------------------------- shared line-item form helpers
-def _doc_context_json():
+def _doc_context_json(user=None):
+    dist = DistributorAccount.objects.filter(user=user).first() if user and user.is_authenticated else None
+    owned_products = Product.objects.filter(distributor=dist) if dist else Product.objects.none()
+    owned_customers = Customer.objects.filter(distributor=dist) if dist else Customer.objects.none()
     products = {
         str(p.pk): {
             "sku": p.sku,
@@ -788,7 +899,7 @@ def _doc_context_json():
             "stock": str(p.stock),
             "unit": p.unit,
         }
-        for p in Product.objects.all()
+        for p in owned_products
     }
     customers = {
         str(c.pk): {
@@ -799,20 +910,25 @@ def _doc_context_json():
             "gstin": c.gstin,
             "payment_terms": c.payment_terms,
         }
-        for c in Customer.objects.all()
+        for c in owned_customers
     }
     custom_prices = {}
-    for cp in CustomerPrice.objects.all():
+    for cp in CustomerPrice.objects.filter(customer__in=owned_customers, product__in=owned_products):
         cid = str(cp.customer_id)
         custom_prices.setdefault(cid, {})[str(cp.product_id)] = {
             "price": str(cp.custom_price),
             "min_qty": str(cp.min_qty),
             "discount_pct": str(cp.discount_pct),
         }
-    biz = _biz()
+    def dist_value(value, fallback="Not provided"):
+        return value or fallback if dist else fallback
     biz_meta = {
-        "gstin": biz.gstin if biz else settings.COMPANY.get("gstin", ""),
-        "state": biz.state if biz else "Tamil Nadu",
+        "name": dist_value(dist.business_name if dist else ""),
+        "address": dist_value(dist.business_address if dist else ""),
+        "phone": dist_value(dist.business_mobile if dist else ""),
+        "email": dist_value(dist.business_email if dist else "", ""),
+        "gstin": dist_value(dist.gstin if dist else "", ""),
+        "state": dist_value(dist.state if dist else ""),
     }
     return products, customers, custom_prices, biz_meta
 
@@ -849,10 +965,12 @@ def item_initial(items):
 def quotation_list(request):
     q = request.GET.get("q", "").strip()
     status = request.GET.get("status", "")
-    qs = Quotation.objects.select_related("customer")
+    qs = Quotation.objects.filter(created_by=request.user).select_related("customer")
     if q:
         qs = qs.filter(Q(number__icontains=q) | Q(customer__name__icontains=q))
-    if status:
+    if status == "pending":
+        qs = qs.filter(status__in=[Quotation.DRAFT, Quotation.PENDING, Quotation.SENT])
+    elif status:
         qs = qs.filter(status=status)
     return render(request, "core/quotation_list.html", {
         "page": paginate(request, qs), "q": q, "status": status, "statuses": Quotation.STATUSES, "qs": querystring(request),
@@ -860,7 +978,7 @@ def quotation_list(request):
 
 
 def quotation_detail(request, pk):
-    qt = get_object_or_404(Quotation.objects.select_related("customer", "parent_quotation"), pk=pk)
+    qt = get_object_or_404(Quotation.objects.filter(created_by=request.user).select_related("customer", "parent_quotation"), pk=pk)
     items = qt.items.select_related("product")
     root = qt.parent_quotation or qt
     revisions = Quotation.objects.filter(Q(pk=root.pk) | Q(parent_quotation=root)).order_by("revision", "id")
@@ -870,14 +988,17 @@ def quotation_detail(request, pk):
 
 
 def quotation_form(request, pk=None):
-    qt = get_object_or_404(Quotation, pk=pk) if pk else None
+    qt = get_object_or_404(Quotation.objects.filter(created_by=request.user), pk=pk) if pk else None
     if qt and qt.is_locked:
         messages.error(request, "This quotation has been invoiced and can no longer be edited.")
         return redirect("quotation_detail", pk=qt.pk)
     initial = item_initial(qt.items.all()) if qt else None
     if request.method == "POST":
         form = QuotationForm(request.POST, instance=qt)
+        form.fields["customer"].queryset = _owned_customers(request)
         formset = ItemFormSet(request.POST, initial=initial)
+        for item_form in formset.forms:
+            item_form.fields["product"].queryset = _owned_products(request)
         lines = lines_valid(request, formset) if form.is_valid() else None
         if lines is None:
             formset.is_valid()
@@ -894,8 +1015,11 @@ def quotation_form(request, pk=None):
         if not qt and request.GET.get("customer"):
             form_initial["customer"] = request.GET.get("customer")
         form = QuotationForm(instance=qt, initial=form_initial)
+        form.fields["customer"].queryset = _owned_customers(request)
         formset = ItemFormSet(initial=initial)
-    products, customers, custom_prices, biz_meta = _doc_context_json()
+        for item_form in formset.forms:
+            item_form.fields["product"].queryset = _owned_products(request)
+    products, customers, custom_prices, biz_meta = _doc_context_json(request.user)
     return render(request, "core/document_form.html", {
         "form": form,
         "formset": formset,
@@ -912,7 +1036,7 @@ def quotation_form(request, pk=None):
 
 @require_POST
 def quotation_status(request, pk):
-    qt = get_object_or_404(Quotation, pk=pk)
+    qt = get_object_or_404(Quotation.objects.filter(created_by=request.user), pk=pk)
     new = request.POST.get("status")
     if qt.is_locked:
         messages.error(request, "An invoiced quotation cannot change status.")
@@ -925,7 +1049,7 @@ def quotation_status(request, pk):
 
 @require_POST
 def quotation_revise(request, pk):
-    qt = get_object_or_404(Quotation, pk=pk)
+    qt = get_object_or_404(Quotation.objects.filter(created_by=request.user), pk=pk)
     new_qt = services.revise_quotation(qt, request.user)
     messages.success(request, f"Created revision {new_qt.number} (Rev {new_qt.revision}).")
     return redirect("quotation_edit", pk=new_qt.pk)
@@ -933,7 +1057,7 @@ def quotation_revise(request, pk):
 
 @require_POST
 def quotation_convert(request, pk):
-    qt = get_object_or_404(Quotation, pk=pk)
+    qt = get_object_or_404(Quotation.objects.filter(created_by=request.user), pk=pk)
     try:
         invoice, over_limit = services.convert_quotation(qt, request.user)
     except BusinessError as e:
@@ -950,10 +1074,12 @@ def invoice_list(request):
     q = request.GET.get("q", "").strip()
     status = request.GET.get("status", "")
     today = timezone.localdate()
-    qs = Invoice.objects.with_balance().select_related("customer").order_by("-date", "-number")
+    qs = Invoice.objects.filter(created_by=request.user).with_balance().select_related("customer").order_by("-date", "-number")
     if q:
         qs = qs.filter(Q(number__icontains=q) | Q(customer__name__icontains=q))
-    if status == "paid":
+    if status == "today":
+        qs = qs.filter(date=today)
+    elif status == "paid":
         qs = qs.filter(balance_amt__lte=0)
     elif status == "overdue":
         qs = qs.filter(balance_amt__gt=0, due_date__lt=today)
@@ -968,7 +1094,7 @@ def invoice_list(request):
 
 
 def invoice_detail(request, pk):
-    inv = get_object_or_404(Invoice.objects.with_balance().select_related("customer", "quotation"), pk=pk)
+    inv = get_object_or_404(Invoice.objects.filter(created_by=request.user).with_balance().select_related("customer", "quotation"), pk=pk)
     items = inv.items.select_related("product")
     form = PaymentForm(invoice=inv)
     return render(request, "core/invoice_detail.html", {
@@ -979,7 +1105,10 @@ def invoice_detail(request, pk):
 def invoice_create(request):
     if request.method == "POST":
         form = InvoiceForm(request.POST)
+        form.fields["customer"].queryset = _owned_customers(request)
         formset = ItemFormSet(request.POST)
+        for item_form in formset.forms:
+            item_form.fields["product"].queryset = _owned_products(request)
         lines = lines_valid(request, formset) if form.is_valid() else None
         if lines is None:
             formset.is_valid()
@@ -1010,8 +1139,11 @@ def invoice_create(request):
         if request.GET.get("customer"):
             form_initial["customer"] = request.GET.get("customer")
         form = InvoiceForm(initial=form_initial)
+        form.fields["customer"].queryset = _owned_customers(request)
         formset = ItemFormSet()
-    products, customers, custom_prices, biz_meta = _doc_context_json()
+        for item_form in formset.forms:
+            item_form.fields["product"].queryset = _owned_products(request)
+    products, customers, custom_prices, biz_meta = _doc_context_json(request.user)
     return render(request, "core/document_form.html", {
         "form": form,
         "formset": formset,
@@ -1027,7 +1159,7 @@ def invoice_create(request):
 
 @require_POST
 def payment_add(request, pk):
-    inv = get_object_or_404(Invoice.objects.with_balance(), pk=pk)
+    inv = get_object_or_404(Invoice.objects.filter(created_by=request.user).with_balance(), pk=pk)
     form = PaymentForm(request.POST, invoice=inv)
     if form.is_valid():
         d = form.cleaned_data
@@ -1051,7 +1183,7 @@ def inventory_list(request):
     q = request.GET.get("q", "").strip()
     cat = request.GET.get("category", "").strip()
     status = request.GET.get("status", "")
-    qs = Product.objects.all()
+    qs = _owned_products(request)
     if q:
         qs = qs.filter(Q(name__icontains=q) | Q(sku__icontains=q) | Q(barcode__icontains=q))
     if cat:
@@ -1060,6 +1192,8 @@ def inventory_list(request):
         qs = qs.filter(stock__lte=F("reorder_level"), stock__gt=0)
     elif status == "out":
         qs = qs.filter(stock__lte=0)
+    elif status == "expiry":
+        qs = qs.filter(expiry_date__isnull=False, expiry_date__lte=timezone.localdate() + timedelta(days=30))
     total_valuation = sum((p.stock_value for p in qs), ZERO)
     categories = [c for c in Product.objects.exclude(category="").values_list("category", flat=True).distinct().order_by("category")]
     return render(request, "core/inventory_list.html", {
@@ -1079,7 +1213,8 @@ def stock_in_view(request):
     initial = {}
     if request.GET.get("product"):
         initial["product"] = request.GET.get("product")
-    form = StockInForm(request.POST or None, initial=initial)
+    form = StockInForm(request.POST or None, request.FILES or None, initial=initial)
+    form.fields["product"].queryset = _owned_products(request)
     if request.method == "POST" and form.is_valid():
         d = form.cleaned_data
         try:
@@ -1092,18 +1227,30 @@ def stock_in_view(request):
                 party_name=d.get("party_name", ""),
                 notes=d.get("notes", ""),
                 user=request.user,
+                purchase_price=d.get("purchase_price"),
+                purchase_date=d.get("purchase_date"),
+                invoice_number=d.get("invoice_number", ""),
+                manufacturing_date=d.get("manufacturing_date"),
+                supporting_document=request.FILES.get("supporting_document"),
             )
             messages.success(request, f"Stock In recorded ({mv.transaction_id}). New balance: {mv.new_balance} {mv.product.unit}.")
             return redirect("stock_movement_list")
         except BusinessError as e:
             messages.error(request, str(e))
-    recent = StockMovement.objects.filter(movement_type=StockMovement.IN).select_related("product", "created_by")[:8]
+    recent = StockMovement.objects.filter(movement_type=StockMovement.IN, created_by=request.user).select_related("product", "created_by")[:8]
+    supplier_names = (
+        StockMovement.objects.filter(movement_type=StockMovement.IN)
+        .exclude(party_name="")
+        .values_list("party_name", flat=True)
+        .distinct()[:100]
+    )
     return render(request, "core/stock_form.html", {
         "form": form,
         "mode": "in",
         "title": "Stock In",
         "subtitle": "Add inward inventory and automatically record an immutable stock ledger entry.",
         "recent": recent,
+        "supplier_names": supplier_names,
     })
 
 
@@ -1112,6 +1259,7 @@ def stock_out_view(request):
     if request.GET.get("product"):
         initial["product"] = request.GET.get("product")
     form = StockOutForm(request.POST or None, initial=initial)
+    form.fields["product"].queryset = _owned_products(request)
     if request.method == "POST" and form.is_valid():
         d = form.cleaned_data
         try:
@@ -1123,12 +1271,13 @@ def stock_out_view(request):
                 party_name=d.get("party_name", ""),
                 notes=d.get("notes", ""),
                 user=request.user,
+                transaction_date=d.get("transaction_date"),
             )
             messages.success(request, f"Stock Out recorded ({mv.transaction_id}). New balance: {mv.new_balance} {mv.product.unit}.")
             return redirect("stock_movement_list")
         except BusinessError as e:
             messages.error(request, str(e))
-    recent = StockMovement.objects.filter(movement_type=StockMovement.OUT).select_related("product", "created_by")[:8]
+    recent = StockMovement.objects.filter(movement_type=StockMovement.OUT, created_by=request.user).select_related("product", "created_by")[:8]
     return render(request, "core/stock_form.html", {
         "form": form,
         "mode": "out",
@@ -1144,7 +1293,7 @@ def _filtered_movements(request):
     mtype = request.GET.get("type", "").strip()
     d_from = _parse_date(request.GET.get("from", ""))
     d_to = _parse_date(request.GET.get("to", ""))
-    qs = StockMovement.objects.select_related("product", "created_by")
+    qs = StockMovement.objects.filter(created_by=request.user).select_related("product", "created_by")
     if q:
         qs = qs.filter(
             Q(transaction_id__icontains=q)
@@ -1220,7 +1369,7 @@ def payment_list(request):
     q = request.GET.get("q", "").strip()
     mode = request.GET.get("mode", "").strip()
     today = timezone.localdate()
-    qs = Payment.objects.select_related("invoice", "invoice__customer", "created_by")
+    qs = Payment.objects.filter(created_by=request.user).select_related("invoice", "invoice__customer", "created_by")
     if q:
         qs = qs.filter(
             Q(invoice__number__icontains=q) | Q(invoice__customer__name__icontains=q) | Q(reference__icontains=q)
@@ -1236,13 +1385,14 @@ def payment_list(request):
         "modes": Payment.MODES,
         "collected_today": collected_today,
         "collected_month": collected_month,
-        "total_outstanding": services.total_outstanding(),
+        "total_outstanding": services.total_outstanding(request.user),
         "qs": querystring(request),
     })
 
 
 def payment_create(request):
     form = StandalonePaymentForm(request.POST or None)
+    form.fields["invoice"].queryset = Invoice.objects.filter(created_by=request.user).with_balance().filter(balance_amt__gt=0).select_related("customer")
     if request.method == "POST" and form.is_valid():
         d = form.cleaned_data
         try:
@@ -1271,7 +1421,7 @@ def outstanding_list(request):
     today = timezone.localdate()
     q = request.GET.get("q", "").strip()
     only_overdue = request.GET.get("overdue", "")
-    qs = Invoice.objects.with_balance().filter(balance_amt__gt=0).select_related("customer").order_by("due_date", "number")
+    qs = Invoice.objects.filter(created_by=request.user).with_balance().filter(balance_amt__gt=0).select_related("customer").order_by("due_date", "number")
     if q:
         qs = qs.filter(Q(customer__name__icontains=q) | Q(number__icontains=q))
     if only_overdue:
@@ -1318,7 +1468,7 @@ def reports_view(request):
     d_from = _parse_date(request.GET.get("from", "")) or today.replace(day=1)
     d_to = _parse_date(request.GET.get("to", "")) or today
 
-    inv_qs = Invoice.objects.filter(date__gte=d_from, date__lte=d_to)
+    inv_qs = Invoice.objects.filter(created_by=request.user, date__gte=d_from, date__lte=d_to)
     sales_agg = inv_qs.aggregate(
         subtotal=Coalesce(Sum("subtotal"), Value(ZERO), output_field=DecimalField(max_digits=14, decimal_places=2)),
         discount=Coalesce(Sum("discount_amount"), Value(ZERO), output_field=DecimalField(max_digits=14, decimal_places=2)),
@@ -1329,7 +1479,7 @@ def reports_view(request):
 
     # GST breakdown by rate
     gst_rates = {}
-    for item in InvoiceItem.objects.filter(invoice__date__gte=d_from, invoice__date__lte=d_to).select_related("invoice"):
+    for item in InvoiceItem.objects.filter(invoice__created_by=request.user, invoice__date__gte=d_from, invoice__date__lte=d_to).select_related("invoice"):
         rate = str(item.tax_rate)
         disc_factor = Decimal(1) - (item.invoice.discount_pct / Decimal(100))
         taxable = q2(item.amount * disc_factor)
@@ -1346,7 +1496,7 @@ def reports_view(request):
 
     # Product-wise sales
     product_sales = (
-        InvoiceItem.objects.filter(invoice__date__gte=d_from, invoice__date__lte=d_to)
+        InvoiceItem.objects.filter(invoice__created_by=request.user, invoice__date__gte=d_from, invoice__date__lte=d_to)
         .values("product__sku", "product__name", "product__unit")
         .annotate(
             total_qty=Sum("qty"),
@@ -1362,8 +1512,8 @@ def reports_view(request):
         .order_by("-total")[:15]
     )
 
-    stock_valuation = sum((p.stock_value for p in Product.objects.all()), ZERO)
-    collections = Payment.objects.filter(date__gte=d_from, date__lte=d_to).aggregate(t=Sum("amount"))["t"] or ZERO
+    stock_valuation = sum((p.stock_value for p in _owned_products(request)), ZERO)
+    collections = Payment.objects.filter(created_by=request.user, date__gte=d_from, date__lte=d_to).aggregate(t=Sum("amount"))["t"] or ZERO
 
     return render(request, "core/reports.html", {
         "from_str": d_from.isoformat(),
@@ -1387,7 +1537,7 @@ def reports_export(request):
     resp["Content-Disposition"] = f'attachment; filename="sales_report_{d_from}_{d_to}.csv"'
     w = csv.writer(resp)
     w.writerow(["Invoice #", "Date", "Due Date", "Customer", "Customer GSTIN", "Subtotal", "Discount", "Taxable", "GST", "Total", "Paid", "Balance"])
-    for inv in Invoice.objects.with_balance().filter(date__gte=d_from, date__lte=d_to).select_related("customer"):
+    for inv in Invoice.objects.filter(created_by=request.user).with_balance().filter(date__gte=d_from, date__lte=d_to).select_related("customer"):
         w.writerow([
             inv.number, inv.date, inv.due_date, inv.customer.name, inv.customer.gstin,
             inv.subtotal, inv.discount_amount, inv.taxable_value, inv.tax_amount,
@@ -1399,6 +1549,7 @@ def reports_export(request):
 @staff_required
 @require_POST
 def invoice_cancel(request, pk):
+    get_object_or_404(Invoice.objects.filter(created_by=request.user), pk=pk)
     reason = request.POST.get("reason", "").strip() or "Cancelled by administrator"
     try:
         inv = services.cancel_invoice(pk, reason, request.user)
@@ -1411,7 +1562,7 @@ def invoice_cancel(request, pk):
 @staff_required
 @require_POST
 def payment_reverse(request, pk):
-    p = get_object_or_404(Payment, pk=pk)
+    p = get_object_or_404(Payment.objects.filter(created_by=request.user), pk=pk)
     reason = request.POST.get("reason", "").strip() or "Reversed by administrator"
     try:
         services.reverse_payment(pk, reason, request.user)
@@ -1424,15 +1575,7 @@ def payment_reverse(request, pk):
 # ---------------------------------------------------------------- administration
 @staff_required
 def user_list(request):
-    q = request.GET.get("q", "").strip()
-    qs = User.objects.select_related("profile", "distributor_account").all().order_by("username")
-    if q:
-        qs = qs.filter(Q(username__icontains=q) | Q(email__icontains=q) | Q(first_name__icontains=q))
-    return render(request, "core/user_list.html", {
-        "users_list": qs,
-        "q": q,
-        "user_count": User.objects.count(),
-    })
+    return HttpResponseForbidden("Employee and administrator management is not available.")
 
 
 @staff_required
@@ -1456,18 +1599,7 @@ def audit_log_list(request):
 
 @staff_required
 def user_form(request, pk=None):
-    obj = get_object_or_404(User, pk=pk) if pk else None
-    form = UserManageForm(request.POST or None, instance=obj)
-    if request.method == "POST" and form.is_valid():
-        u = form.save()
-        messages.success(request, f"User {u.username} saved.")
-        return redirect("user_list")
-    return render(request, "core/form.html", {
-        "form": form,
-        "title": f"Edit user {obj.username}" if obj else "New user",
-        "subtitle": "Manage staff and admin access (supports up to 100 users).",
-        "back": "user_list",
-    })
+    return HttpResponseForbidden("Employee and administrator management is not available.")
 
 
 @staff_required
@@ -1481,6 +1613,10 @@ def user_toggle(request, pk):
         u.save(update_fields=["is_active"])
         messages.success(request, f"User {u.username} is now {'active' if u.is_active else 'inactive'}.")
     return redirect("user_list")
+
+
+def removed_business_page(request):
+    return HttpResponseForbidden("Business Profile and Settings pages have been removed.")
 
 
 @staff_required
@@ -1511,7 +1647,7 @@ def render_pdf(request, template, ctx, filename):
 
 
 def quotation_pdf(request, pk):
-    qt = get_object_or_404(Quotation.objects.select_related("customer"), pk=pk)
+    qt = get_object_or_404(Quotation.objects.filter(created_by=request.user).select_related("customer"), pk=pk)
     return render_pdf(request, "pdf/document.html", {
         "doc": qt, "items": qt.items.select_related("product"), "title": "QUOTATION",
         "date_label": "Valid until", "date_value": qt.valid_until,
@@ -1519,7 +1655,7 @@ def quotation_pdf(request, pk):
 
 
 def invoice_pdf(request, pk):
-    inv = get_object_or_404(Invoice.objects.with_balance().select_related("customer"), pk=pk)
+    inv = get_object_or_404(Invoice.objects.filter(created_by=request.user).with_balance().select_related("customer"), pk=pk)
     return render_pdf(request, "pdf/document.html", {
         "doc": inv, "items": inv.items.select_related("product"), "title": "TAX INVOICE", "invoice": True,
         "date_label": "Due date", "date_value": inv.due_date,

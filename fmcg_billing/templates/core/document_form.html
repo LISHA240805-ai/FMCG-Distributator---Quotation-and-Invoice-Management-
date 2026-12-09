@@ -141,9 +141,10 @@
       </div>
 
       <div class="small mb-2">
-        <div class="fw-bold">{{ COMPANY.name }}</div>
-        <div class="text-muted">{{ COMPANY.address }}</div>
-        <div class="text-muted">Phone: {{ COMPANY.phone }}{% if COMPANY.gstin %} · GSTIN: {{ COMPANY.gstin }}{% endif %}</div>
+        <div class="fw-bold">{{ COMPANY.name|title }}</div>
+        <div class="text-muted">{{ COMPANY.address|default:"Not provided" }}</div>
+        <div class="text-muted">{% if COMPANY.phone %}Phone: {{ COMPANY.phone }}{% endif %}{% if COMPANY.phone and COMPANY.gstin %} · {% endif %}{% if COMPANY.gstin %}GSTIN: {{ COMPANY.gstin }}{% endif %}</div>
+        {% if COMPANY.email %}<div class="text-muted">{{ COMPANY.email }}</div>{% endif %}
       </div>
 
       <div class="preview-party">

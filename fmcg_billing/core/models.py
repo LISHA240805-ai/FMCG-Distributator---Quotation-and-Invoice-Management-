@@ -20,10 +20,7 @@ class UserProfile(models.Model):
     ROLE_MANAGER = "manager"
     ROLE_EMPLOYEE = "employee"
     ROLES = [
-        (ROLE_ADMIN, "Admin"),
         (ROLE_OWNER, "Owner (Distributor)"),
-        (ROLE_MANAGER, "Manager"),
-        (ROLE_EMPLOYEE, "Employee"),
     ]
 
     APPROVAL_APPROVED = "approved"
@@ -58,7 +55,7 @@ class UserProfile(models.Model):
     ]
 
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="profile")
-    role = models.CharField(max_length=20, choices=ROLES, default=ROLE_EMPLOYEE)
+    role = models.CharField(max_length=20, choices=ROLES, default=ROLE_OWNER)
     phone = models.CharField(max_length=20, blank=True)
     employee_id = models.CharField(max_length=30, blank=True)
     department = models.CharField(max_length=80, blank=True)
@@ -75,15 +72,15 @@ class UserProfile(models.Model):
 
     @property
     def is_privileged(self):
-        return self.user.is_superuser or self.role in (self.ROLE_ADMIN, self.ROLE_OWNER, self.ROLE_MANAGER)
+        return self.user.is_superuser or self.role == self.ROLE_OWNER
 
     @property
     def can_manage_users(self):
-        return self.user.is_superuser or self.role in (self.ROLE_ADMIN, self.ROLE_OWNER)
+        return self.user.is_superuser or self.role == self.ROLE_OWNER
 
     @property
     def can_view_audit_logs(self):
-        return self.user.is_superuser or self.role in (self.ROLE_ADMIN, self.ROLE_OWNER, self.ROLE_MANAGER)
+        return self.user.is_superuser or self.role == self.ROLE_OWNER
 
     @classmethod
     def for_user(cls, user):
@@ -92,7 +89,7 @@ class UserProfile(models.Model):
         profile = getattr(user, "_cached_profile", None)
         if profile is not None:
             return profile
-        default_role = cls.ROLE_ADMIN if (user.is_superuser or user.is_staff) else cls.ROLE_EMPLOYEE
+        default_role = cls.ROLE_OWNER
         profile, _ = cls.objects.get_or_create(
             user=user,
             defaults={
@@ -239,6 +236,14 @@ class BusinessSettings(models.Model):
 
 
 class Customer(models.Model):
+    distributor = models.ForeignKey(
+        "DistributorAccount", null=True, blank=True, on_delete=models.CASCADE,
+        related_name="customers",
+    )
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="+",
+    )
     name = models.CharField(max_length=150)
     business_name = models.CharField(max_length=150, blank=True)
     phone = models.CharField(max_length=20, blank=True)
@@ -276,9 +281,17 @@ class Customer(models.Model):
 
 
 class Product(models.Model):
+    distributor = models.ForeignKey(
+        "DistributorAccount", null=True, blank=True, on_delete=models.CASCADE,
+        related_name="products",
+    )
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="+",
+    )
     UNITS = [("piece", "Piece"), ("box", "Box"), ("case", "Case"), ("kg", "Kg"), ("pack", "Pack"), ("litre", "Litre")]
 
-    sku = models.CharField("SKU", max_length=40, unique=True)
+    sku = models.CharField("SKU", max_length=40)
     name = models.CharField(max_length=150)
     barcode = models.CharField(max_length=64, blank=True, db_index=True)
     category = models.CharField(max_length=80, blank=True, db_index=True)
@@ -300,6 +313,7 @@ class Product(models.Model):
 
     class Meta:
         ordering = ["name"]
+        unique_together = [("distributor", "sku")]
 
     def __str__(self):
         return f"{self.sku} - {self.name}"
@@ -397,9 +411,13 @@ class DocumentBase(models.Model):
 
     @property
     def is_interstate(self):
-        biz = BusinessSettings.objects.order_by("pk").first()
-        comp_gstin = biz.gstin if biz else settings.COMPANY.get("gstin", "")
-        comp_state = biz.state if biz else ""
+        dist = (
+            DistributorAccount.objects.filter(user=self.created_by).first()
+            if getattr(self, "created_by", None)
+            else None
+        )
+        comp_gstin = dist.gstin if dist else ""
+        comp_state = dist.state if dist else ""
         pos = self.place_of_supply or self.customer.state
         return is_interstate_supply(comp_gstin, comp_state, self.customer.gstin, pos)
 
@@ -627,6 +645,11 @@ class StockMovement(models.Model):
     party_name = models.CharField("Customer / Supplier", max_length=150, blank=True)
     reason = models.CharField(max_length=120, blank=True)
     notes = models.TextField(blank=True)
+    purchase_price = models.DecimalField(default=ZERO, max_digits=12, decimal_places=2)
+    purchase_date = models.DateField(null=True, blank=True)
+    invoice_number = models.CharField(max_length=80, blank=True)
+    manufacturing_date = models.DateField(null=True, blank=True)
+    supporting_document = models.FileField(upload_to="stock_documents/", blank=True)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
     )

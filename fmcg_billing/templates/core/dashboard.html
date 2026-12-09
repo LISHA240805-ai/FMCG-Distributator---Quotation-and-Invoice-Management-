@@ -15,70 +15,113 @@
   </div>
 </div>
 
-<!-- 8 Core Metric Cards with Blue + Teal Accents -->
-<div class="row g-2 g-md-3 mb-3">
-  <div class="col-12 col-sm-6 col-lg-3">
-    <a class="kpi-card kpi-hero" href="{% url 'outstanding_list' %}">
-      <div class="kpi-top"><span class="kpi-label">Outstanding Payments</span><span class="kpi-icon"><i class="bi bi-wallet2"></i></span></div>
-      <div class="kpi-value">₹{{ outstanding|inr }}</div>
-      <div class="kpi-sub">{{ overdue_count }} overdue · {{ unpaid_invoices }} unpaid</div>
-    </a>
+<div class="row g-2 g-md-3 mb-3 dashboard-kpis">
+  <div class="col-6 col-lg-3"><a class="kpi-card kpi-blue" href="{% url 'invoice_list' %}"><div class="kpi-top"><span class="kpi-label">Total Sales</span><span class="kpi-icon"><i class="bi bi-graph-up-arrow"></i></span></div><div class="kpi-value">₹{{ total_sales|inr }}</div><div class="kpi-sub">Sales and invoice history</div><span class="kpi-link">View invoices <i class="bi bi-arrow-right"></i></span></a></div>
+  <div class="col-6 col-lg-3"><a class="kpi-card kpi-teal" href="{% url 'invoice_list' %}?status=today"><div class="kpi-top"><span class="kpi-label">Today's Sales</span><span class="kpi-icon"><i class="bi bi-calendar-check"></i></span></div><div class="kpi-value">₹{{ today_sales|inr }}</div><div class="kpi-sub">Month ₹{{ month_sales|inr }}</div><span class="kpi-link">Today's invoices <i class="bi bi-arrow-right"></i></span></a></div>
+  <div class="col-6 col-lg-3"><a class="kpi-card kpi-light-blue" href="{% url 'customer_list' %}"><div class="kpi-top"><span class="kpi-label">Total Customers</span><span class="kpi-icon"><i class="bi bi-people"></i></span></div><div class="kpi-value">{{ total_customers }}</div><div class="kpi-sub">Active retailer accounts</div><span class="kpi-link">View customers <i class="bi bi-arrow-right"></i></span></a></div>
+  <div class="col-6 col-lg-3"><a class="kpi-card kpi-light-teal" href="{% url 'product_list' %}"><div class="kpi-top"><span class="kpi-label">Total Products</span><span class="kpi-icon"><i class="bi bi-box-seam"></i></span></div><div class="kpi-value">{{ total_products }}</div><div class="kpi-sub">Catalogue SKUs</div><span class="kpi-link">View products <i class="bi bi-arrow-right"></i></span></a></div>
+  <div class="col-6 col-lg-3"><a class="kpi-card kpi-slate" href="{% url 'inventory_list' %}"><div class="kpi-top"><span class="kpi-label">Total Stock</span><span class="kpi-icon"><i class="bi bi-boxes"></i></span></div><div class="kpi-value">{{ total_stock|num }}</div><div class="kpi-sub">{{ low_count }} low-stock items</div><span class="kpi-link">View inventory <i class="bi bi-arrow-right"></i></span></a></div>
+  <div class="col-6 col-lg-3"><a class="kpi-card kpi-warning" href="{% url 'inventory_list' %}?status=low"><div class="kpi-top"><span class="kpi-label">Low Stock Products</span><span class="kpi-icon"><i class="bi bi-exclamation-triangle"></i></span></div><div class="kpi-value {% if low_count %}text-warn{% endif %}">{{ low_count }}</div><div class="kpi-sub">Requires restocking</div><span class="kpi-link">View inventory <i class="bi bi-arrow-right"></i></span></a></div>
+  <div class="col-6 col-lg-3"><a class="kpi-card kpi-danger" href="{% url 'inventory_list' %}?status=expiry"><div class="kpi-top"><span class="kpi-label">Expiring Products</span><span class="kpi-icon"><i class="bi bi-calendar-x"></i></span></div><div class="kpi-value {% if near_expiry_count %}text-danger{% endif %}">{{ near_expiry_count }}</div><div class="kpi-sub">Within 30 days</div><span class="kpi-link">View expiry list <i class="bi bi-arrow-right"></i></span></a></div>
+  <div class="col-6 col-lg-3"><a class="kpi-card kpi-amber" href="{% url 'quotation_list' %}?status=pending"><div class="kpi-top"><span class="kpi-label">Pending Quotations</span><span class="kpi-icon"><i class="bi bi-file-earmark-text"></i></span></div><div class="kpi-value">{{ pending_quotations }}</div><div class="kpi-sub">Awaiting confirmation</div><span class="kpi-link">View quotations <i class="bi bi-arrow-right"></i></span></a></div>
+  <div class="col-6 col-lg-3"><a class="kpi-card kpi-blue" href="{% url 'invoice_list' %}"><div class="kpi-top"><span class="kpi-label">Total Invoices</span><span class="kpi-icon"><i class="bi bi-receipt"></i></span></div><div class="kpi-value">{{ total_invoices }}</div><div class="kpi-sub">{{ paid_invoices }} paid · {{ unpaid_invoices }} open</div><span class="kpi-link">View invoices <i class="bi bi-arrow-right"></i></span></a></div>
+  <div class="col-6 col-lg-3"><a class="kpi-card kpi-warning" href="{% url 'outstanding_list' %}"><div class="kpi-top"><span class="kpi-label">Pending Payments</span><span class="kpi-icon"><i class="bi bi-hourglass-split"></i></span></div><div class="kpi-value text-warn">{{ unpaid_invoices }}</div><div class="kpi-sub">Open invoice balances</div><span class="kpi-link">View payments <i class="bi bi-arrow-right"></i></span></a></div>
+  <div class="col-6 col-lg-3"><a class="kpi-card kpi-danger" href="{% url 'outstanding_list' %}?overdue=1"><div class="kpi-top"><span class="kpi-label">Outstanding Payments</span><span class="kpi-icon"><i class="bi bi-wallet2"></i></span></div><div class="kpi-value text-danger">₹{{ outstanding|inr }}</div><div class="kpi-sub">{{ overdue_count }} overdue · {{ unpaid_invoices }} unpaid</div><span class="kpi-link">View outstanding <i class="bi bi-arrow-right"></i></span></a></div>
+  <div class="col-6 col-lg-3"><a class="kpi-card kpi-light-teal" href="{% url 'stock_movement_list' %}?type=in"><div class="kpi-top"><span class="kpi-label">Recent Purchases</span><span class="kpi-icon"><i class="bi bi-cart-check"></i></span></div><div class="kpi-value">{{ stock_in_count }}</div><div class="kpi-sub">Stock In register entries</div><span class="kpi-link">View purchase history <i class="bi bi-arrow-right"></i></span></a></div>
+  <div class="col-6 col-lg-3"><a class="kpi-card kpi-light-blue" href="{% url 'stock_movement_list' %}?type=in"><div class="kpi-top"><span class="kpi-label">Stock In</span><span class="kpi-icon"><i class="bi bi-box-arrow-in-down"></i></span></div><div class="kpi-value">{{ stock_in_count }}</div><div class="kpi-sub">Inward movements</div><span class="kpi-link">View stock in <i class="bi bi-arrow-right"></i></span></a></div>
+  <div class="col-6 col-lg-3"><a class="kpi-card kpi-slate" href="{% url 'stock_movement_list' %}?type=out"><div class="kpi-top"><span class="kpi-label">Stock Out</span><span class="kpi-icon"><i class="bi bi-box-arrow-up"></i></span></div><div class="kpi-value">{{ stock_out_count }}</div><div class="kpi-sub">Outward movements</div><span class="kpi-link">View stock out <i class="bi bi-arrow-right"></i></span></a></div>
+  <div class="col-6 col-lg-3">
+    <section class="kpi-card business-widget top-products-widget" aria-labelledby="top-products-title">
+      <div class="kpi-top">
+        <h2 class="kpi-label mb-0" id="top-products-title">Top Selling Products</h2>
+        <span class="kpi-icon"><i class="bi bi-trophy"></i></span>
+      </div>
+      {% for item in top_products %}
+      <a class="top-product-row" href="{% url 'product_detail' item.product.pk %}">
+        <span class="top-product-name"><strong>{{ item.product.name }}</strong><small>{{ item.product.sku }} · {{ item.units|num }} units</small></span>
+        <span class="top-product-value">₹{{ item.sales|inr }}</span>
+        <span class="top-product-bar"><span style="width: {{ item.performance }}%"></span></span>
+      </a>
+      {% empty %}
+      <div class="small text-muted py-2">No sales recorded for this period.</div>
+      {% endfor %}
+      <a class="kpi-link" href="{% url 'reports' %}">View sales report <i class="bi bi-arrow-right"></i></a>
+    </section>
   </div>
   <div class="col-6 col-lg-3">
-    <div class="kpi-card">
-      <div class="kpi-top"><span class="kpi-label">Total Sales</span><span class="kpi-icon"><i class="bi bi-graph-up-arrow"></i></span></div>
-      <div class="kpi-value">₹{{ total_sales|inr }}</div>
-      <div class="kpi-sub">Today ₹{{ today_sales|inr }} · Month ₹{{ month_sales|inr }}</div>
-    </div>
-  </div>
-  <div class="col-6 col-lg-3">
-    <a class="kpi-card" href="{% url 'payment_list' %}">
-      <div class="kpi-top"><span class="kpi-label">Payments Received</span><span class="kpi-icon"><i class="bi bi-cash-coin"></i></span></div>
-      <div class="kpi-value text-success">₹{{ payments_received|inr }}</div>
-      <div class="kpi-sub">{{ paid_invoices }} invoices settled</div>
-    </a>
-  </div>
-  <div class="col-6 col-lg-3">
-    <a class="kpi-card" href="{% url 'inventory_list' %}?status=low">
-      <div class="kpi-top"><span class="kpi-label">Low Stock Items</span><span class="kpi-icon"><i class="bi bi-exclamation-triangle"></i></span></div>
-      <div class="kpi-value {% if low_count %}text-warn{% endif %}">{{ low_count }}</div>
-      <div class="kpi-sub">{{ near_expiry_count }} near expiry (30d)</div>
-    </a>
-  </div>
-
-  <div class="col-6 col-md-3">
-    <a class="kpi-card" href="{% url 'customer_list' %}">
-      <div class="kpi-top"><span class="kpi-label">Total Customers</span><span class="kpi-icon"><i class="bi bi-people"></i></span></div>
-      <div class="kpi-value">{{ total_customers }}</div>
-      <div class="kpi-sub">Active retailers</div>
-    </a>
-  </div>
-  <div class="col-6 col-md-3">
-    <a class="kpi-card" href="{% url 'product_list' %}">
-      <div class="kpi-top"><span class="kpi-label">Total Products</span><span class="kpi-icon"><i class="bi bi-box-seam"></i></span></div>
-      <div class="kpi-value">{{ total_products }}</div>
-      <div class="kpi-sub">Catalogue SKUs</div>
-    </a>
-  </div>
-  <div class="col-6 col-md-3">
-    <a class="kpi-card" href="{% url 'quotation_list' %}">
-      <div class="kpi-top"><span class="kpi-label">Total Quotations</span><span class="kpi-icon"><i class="bi bi-file-earmark-text"></i></span></div>
-      <div class="kpi-value">{{ total_quotations }}</div>
-      <div class="kpi-sub">{{ pending_quotations }} pending · {{ accepted_quotations }} accepted</div>
-    </a>
-  </div>
-  <div class="col-6 col-md-3">
-    <a class="kpi-card" href="{% url 'invoice_list' %}">
-      <div class="kpi-top"><span class="kpi-label">Total Invoices</span><span class="kpi-icon"><i class="bi bi-receipt"></i></span></div>
-      <div class="kpi-value">{{ total_invoices }}</div>
-      <div class="kpi-sub">{{ paid_invoices }} paid · {{ unpaid_invoices }} open</div>
-    </a>
+    <section class="kpi-card business-widget overview-widget" aria-labelledby="overview-title">
+      <div class="kpi-top">
+        <h2 class="kpi-label mb-0" id="overview-title">Sales &amp; Purchase Overview</h2>
+        <form method="get" class="overview-period" aria-label="Overview period">
+          <select name="period" class="form-select form-select-sm" onchange="this.form.submit()">
+            <option value="week" {% if overview_period == 'week' %}selected{% endif %}>This Week</option>
+            <option value="month" {% if overview_period == 'month' %}selected{% endif %}>This Month</option>
+            <option value="year" {% if overview_period == 'year' %}selected{% endif %}>This Year</option>
+          </select>
+        </form>
+      </div>
+      <div class="overview-metrics">
+        <div><span>Sales</span><strong>₹{{ period_sales|inr }}</strong></div>
+        <div><span>Purchases</span><strong>₹{{ period_purchases|inr }}</strong></div>
+        <div><span>Collected</span><strong class="text-success">₹{{ period_collected|inr }}</strong></div>
+        <div><span>Outstanding</span><strong class="text-danger">₹{{ period_outstanding|inr }}</strong></div>
+      </div>
+      <div class="overview-bars" aria-label="Sales and purchase comparison">
+        <div><span>Sales</span><span class="overview-track"><span class="overview-sales" style="width: 100%"></span></span></div>
+        <div><span>Purchases</span><span class="overview-track"><span class="overview-purchases" style="width: {{ period_purchase_ratio }}%"></span></span></div>
+      </div>
+    </section>
   </div>
 </div>
 
-<!-- Chart.js Sales Overview + Alerts -->
+<!-- Operational actions and alerts fill the remaining dashboard width -->
+<div class="dashboard-operations mb-3">
+  <section class="panel quick-actions-panel" aria-labelledby="quick-actions-title">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <h2 class="section-title m-0" id="quick-actions-title">Quick Actions</h2>
+    </div>
+    <div class="quick-action-grid">
+      <a class="quick-action" href="{% url 'invoice_new' %}"><i class="bi bi-receipt"></i><span>Create Invoice</span></a>
+      <a class="quick-action" href="{% url 'quotation_new' %}"><i class="bi bi-file-earmark-plus"></i><span>Create Quotation</span></a>
+      <a class="quick-action" href="{% url 'customer_new' %}"><i class="bi bi-person-plus"></i><span>Add Customer</span></a>
+      <a class="quick-action" href="{% url 'product_new' %}"><i class="bi bi-box-seam"></i><span>Add Product</span></a>
+      <a class="quick-action" href="{% url 'stock_in' %}"><i class="bi bi-box-arrow-in-down"></i><span>Stock In</span></a>
+      <a class="quick-action" href="{% url 'stock_out' %}"><i class="bi bi-box-arrow-up"></i><span>Stock Out</span></a>
+      <a class="quick-action quick-action-wide" href="{% url 'payment_create' %}"><i class="bi bi-cash-coin"></i><span>Record Payment</span></a>
+    </div>
+  </section>
+
+  <section class="panel dashboard-alerts" aria-labelledby="dashboard-alerts-title">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <h2 class="section-title m-0" id="dashboard-alerts-title">Alerts &amp; Follow-ups</h2>
+      <span class="badge text-bg-warning">{{ low_count|add:near_expiry_count }} open</span>
+    </div>
+    <a class="dashboard-alert" href="{% url 'inventory_list' %}?status=low">
+      <span class="alert-icon text-warn"><i class="bi bi-exclamation-triangle"></i></span>
+      <span class="min-w-0"><strong>Low Stock</strong><small>{{ low_count }} products require restocking</small></span>
+      <i class="bi bi-chevron-right"></i>
+    </a>
+    <a class="dashboard-alert" href="{% url 'inventory_list' %}?status=expiry">
+      <span class="alert-icon text-danger"><i class="bi bi-calendar-x"></i></span>
+      <span class="min-w-0"><strong>Expiring Products</strong><small>{{ near_expiry_count }} products within 30 days</small></span>
+      <i class="bi bi-chevron-right"></i>
+    </a>
+    <a class="dashboard-alert" href="{% url 'outstanding_list' %}?overdue=1">
+      <span class="alert-icon text-danger"><i class="bi bi-wallet2"></i></span>
+      <span class="min-w-0"><strong>Outstanding Payments</strong><small>{{ overdue_count }} overdue invoices</small></span>
+      <i class="bi bi-chevron-right"></i>
+    </a>
+    <a class="dashboard-alert" href="{% url 'quotation_list' %}?status=pending">
+      <span class="alert-icon text-warn"><i class="bi bi-file-earmark-text"></i></span>
+      <span class="min-w-0"><strong>Pending Quotations</strong><small>{{ pending_quotations }} awaiting confirmation</small></span>
+      <i class="bi bi-chevron-right"></i>
+    </a>
+  </section>
+</div>
+
+<!-- Chart.js Sales Overview -->
 <div class="row g-3 mb-3">
-  <div class="col-12 col-lg-7">
+  <div class="col-12">
     <div class="panel h-100">
       <div class="d-flex justify-content-between align-items-center mb-2">
         <h2 class="section-title m-0">7-Day Sales Overview</h2>
@@ -90,41 +133,6 @@
     </div>
   </div>
 
-  <div class="col-12 col-lg-5">
-    <div class="panel h-100">
-      <div class="d-flex justify-content-between align-items-center mb-2">
-        <h2 class="section-title m-0">Alerts &amp; Follow-Ups</h2>
-        <span class="badge text-bg-warning">{{ low_count }} low stock</span>
-      </div>
-      {% if expiring_quotations %}
-      <div class="small fw-semibold text-warn mb-1">Expiring / expired quotations</div>
-      <div class="list-group list-group-flush mb-2">
-        {% for qt in expiring_quotations %}
-        <a href="{% url 'quotation_detail' qt.pk %}" class="list-group-item bg-transparent px-0 py-2 d-flex justify-content-between align-items-center text-decoration-none text-body">
-          <div class="min-w-0 pe-2">
-            <div class="fw-semibold text-truncate">{{ qt.number }} · {{ qt.customer.name }}</div>
-            <div class="small text-muted">Valid until {{ qt.valid_until|date:"d M Y" }}</div>
-          </div>
-          <span class="badge text-bg-{{ qt.status|badge }}">{{ qt.get_status_display }}</span>
-        </a>
-        {% endfor %}
-      </div>
-      {% endif %}
-
-      <div class="small fw-semibold text-muted mb-1">Low-stock items</div>
-      {% for p in low_products %}
-      <a href="{% url 'stock_in' %}?product={{ p.pk }}" class="d-flex justify-content-between align-items-center py-2 border-bottom text-decoration-none text-body">
-        <div class="min-w-0 pe-2">
-          <div class="fw-semibold text-truncate">{{ p.name }}</div>
-          <div class="small text-muted">{{ p.sku }} · reorder at {{ p.reorder_level|num }}</div>
-        </div>
-        <span class="badge text-bg-warning num">{{ p.stock|num }} {{ p.unit }}</span>
-      </a>
-      {% empty %}
-      <div class="small text-muted py-2">All products are above reorder levels.</div>
-      {% endfor %}
-    </div>
-  </div>
 </div>
 
 <!-- Recent Activity + Outstanding Customer Balances -->
@@ -218,6 +226,38 @@
     </div>
   </div>
 </div>
+
+<section class="panel mb-3 activity-section" aria-labelledby="recent-business-title">
+  <div class="d-flex justify-content-between align-items-center mb-2">
+    <h2 class="section-title m-0" id="recent-business-title">Recent Business Activity</h2>
+  </div>
+  <div class="activity-grid">
+    {% for inv in recent|slice:":3" %}
+    <a class="activity-item" href="{% url 'invoice_detail' inv.pk %}">
+      <span class="activity-icon"><i class="bi bi-receipt"></i></span>
+      <span><strong>Invoice {{ inv.number }}</strong><small>{{ inv.customer.name }} · ₹{{ inv.total|inr }}</small></span>
+    </a>
+    {% endfor %}
+    {% for qt in recent_quotations|slice:":2" %}
+    <a class="activity-item" href="{% url 'quotation_detail' qt.pk %}">
+      <span class="activity-icon"><i class="bi bi-file-earmark-text"></i></span>
+      <span><strong>Quotation {{ qt.number }}</strong><small>{{ qt.customer.name }} · ₹{{ qt.total|inr }}</small></span>
+    </a>
+    {% endfor %}
+    {% for customer in recent_customers|slice:":2" %}
+    <a class="activity-item" href="{% url 'customer_detail' customer.pk %}">
+      <span class="activity-icon"><i class="bi bi-person-plus"></i></span>
+      <span><strong>Customer added</strong><small>{{ customer.name }} · {{ customer.phone|default:"No phone" }}</small></span>
+    </a>
+    {% endfor %}
+    {% for movement in recent_stock_movements|slice:":4" %}
+    <a class="activity-item" href="{% url 'stock_movement_list' %}?type={{ movement.movement_type }}">
+      <span class="activity-icon"><i class="bi bi-box-seam"></i></span>
+      <span><strong>{{ movement.get_movement_type_display }}</strong><small>{{ movement.product.name }} · {{ movement.transaction_id }}</small></span>
+    </a>
+    {% endfor %}
+  </div>
+</section>
 
 {{ trend_labels_json|json_script:"trend-labels" }}
 {{ trend_values_json|json_script:"trend-values" }}

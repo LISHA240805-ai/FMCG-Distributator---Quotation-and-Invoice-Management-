@@ -57,6 +57,13 @@
   if (backdrop) {
     backdrop.addEventListener("click", function () { setSidebarOpen(false); });
   }
+  if (sidebar) {
+    sidebar.querySelectorAll("a, button[data-sidebar-close]").forEach(function (link) {
+      link.addEventListener("click", function () {
+        if (window.innerWidth < 1024) setSidebarOpen(false);
+      });
+    });
+  }
   document.addEventListener("keydown", function (e) {
     if (e.key === "Escape") setSidebarOpen(false);
   });
@@ -64,11 +71,12 @@
   // PWA Install App prompt
   var deferredPrompt = null;
   var installBtns = document.querySelectorAll("[data-install-app]");
-  installBtns.forEach(function (b) { b.classList.add("d-none"); });
+  var isStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+  installBtns.forEach(function (b) { b.classList.toggle("d-none", isStandalone); });
   window.addEventListener("beforeinstallprompt", function (e) {
     e.preventDefault();
     deferredPrompt = e;
-    installBtns.forEach(function (b) { b.classList.remove("d-none"); });
+    installBtns.forEach(function (b) { b.classList.toggle("d-none", isStandalone); });
   });
   window.addEventListener("appinstalled", function () {
     deferredPrompt = null;
@@ -77,10 +85,12 @@
   installBtns.forEach(function (btn) {
     btn.addEventListener("click", async function () {
       if (deferredPrompt) {
-        deferredPrompt.prompt();
-        try { await deferredPrompt.userChoice; } catch (err) {}
+        var promptEvent = deferredPrompt;
         deferredPrompt = null;
-        installBtns.forEach(function (b) { b.classList.add("d-none"); });
+        try {
+          await promptEvent.prompt();
+          await promptEvent.userChoice;
+        } catch (err) {}
         return;
       }
       var modalEl = document.getElementById("installHelpModal");

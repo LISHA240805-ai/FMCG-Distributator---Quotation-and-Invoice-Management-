@@ -6,56 +6,190 @@
 <div class="page-header">
   <div>
     <h1 class="page-title">{{ title }}</h1>
-    <p class="page-subtitle">{{ subtitle }}</p>
+    <p class="page-subtitle">{% if mode == 'in' %}Record new stock received from suppliers.{% else %}Record stock removal from inventory.{% endif %}</p>
   </div>
-  <div class="d-flex gap-2">
-    <a class="btn btn-outline-secondary" href="{% url 'stock_movement_list' %}"><i class="bi bi-journal-text"></i> Movement Register</a>
-    <a class="btn btn-outline-secondary" href="{% url 'inventory_list' %}"><i class="bi bi-boxes"></i> Inventory</a>
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-primary" href="{% url 'stock_movement_list' %}?type={% if mode == 'in' %}in{% else %}out{% endif %}"><i class="bi bi-journal-text"></i> View Full Register</a>
+    <a class="btn btn-primary" href="{% url 'inventory_list' %}"><i class="bi bi-boxes"></i> Inventory</a>
   </div>
 </div>
 
-<div class="row g-3">
-  <div class="col-12 col-lg-6">
-    <form method="post" class="panel">
-      {% csrf_token %}
-      {% for e in form.non_field_errors %}<div class="alert alert-danger py-2">{{ e }}</div>{% endfor %}
-      <div class="row g-3">
-        {% for field in form %}
-        <div class="col-12 {% if field.name == 'qty' or field.name == 'batch_number' or field.name == 'expiry_date' or field.name == 'reason' %}col-sm-6{% endif %}">
-          <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
-          {{ field }}
-          {% for e in field.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
-        </div>
-        {% endfor %}
-      </div>
-      <button class="btn btn-primary btn-lg w-100 mt-3">
-        {% if mode == 'in' %}<i class="bi bi-box-arrow-in-down"></i> Record Stock In{% else %}<i class="bi bi-box-arrow-up"></i> Record Stock Out{% endif %}
-      </button>
-    </form>
-  </div>
+<div class="stock-layout">
+  <form method="post" enctype="multipart/form-data" class="panel stock-entry-card">
+    {% csrf_token %}
+    {% for e in form.non_field_errors %}<div class="alert alert-danger py-2">{{ e }}</div>{% endfor %}
 
-  <div class="col-12 col-lg-6">
-    <div class="panel h-100">
-      <h2 class="section-title">Recent {{ title }} entries</h2>
-      {% for m in recent %}
-      <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
-        <div class="min-w-0 pe-2">
-          <div class="fw-semibold text-truncate">{{ m.product.name }}</div>
-          <div class="small text-muted">{{ m.transaction_id }} · {{ m.created_at|date:"d M Y H:i" }}{% if m.reference %} · {{ m.reference }}{% endif %}</div>
-        </div>
-        <div class="text-end num flex-shrink-0">
-          {% if mode == 'in' %}
-            <span class="text-success fw-semibold">+{{ m.qty_added|num }} {{ m.product.unit }}</span>
-          {% else %}
-            <span class="text-danger fw-semibold">-{{ m.qty_removed|num }} {{ m.product.unit }}</span>
-          {% endif %}
-          <div class="small text-muted">Bal: {{ m.new_balance|num }}</div>
-        </div>
-      </div>
-      {% empty %}
-      <div class="empty">No entries recorded yet.</div>
-      {% endfor %}
+    {% if mode == 'in' %}
+    <div class="stock-mode-tabs" role="tablist">
+      <button type="button" class="stock-mode-tab active" data-stock-mode="existing">Select Existing Product</button>
+      <a class="stock-mode-tab" href="{% url 'product_new' %}">Add New Product</a>
     </div>
-  </div>
+
+    <div class="stock-section">
+      <h2 class="section-title">Existing Product</h2>
+      <div class="row g-3">
+        <div class="col-12">
+          <label class="form-label" for="stock-product-search">Product Search</label>
+          <input id="stock-product-search" class="form-control" type="search" placeholder="Search by product name or SKU">
+        </div>
+        <div class="col-12">
+          <label class="form-label" for="{{ form.product.id_for_label }}">Product</label>
+          <select class="form-select" name="product" id="{{ form.product.id_for_label }}" required>
+            <option value="">Select a product</option>
+            {% for p in form.product.field.queryset.all %}
+            <option value="{{ p.pk }}" data-sku="{{ p.sku }}" data-category="{{ p.category }}" data-unit="{{ p.unit }}" data-stock="{{ p.stock|num }}" data-tax="{{ p.tax_rate|num }}" {% if form.product.value == p.pk or form.product.value|stringformat:'s' == p.pk|stringformat:'s' %}selected{% endif %}>{{ p.name }} ({{ p.sku }})</option>
+            {% endfor %}
+          </select>
+          {% for e in form.product.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+        </div>
+      </div>
+      <div class="stock-product-summary" id="stock-product-summary">
+        Select a product to view SKU, category, unit, stock and GST.
+      </div>
+    </div>
+
+    <div class="stock-section">
+      <h2 class="section-title">Supplier Details</h2>
+      <div class="row g-3">
+        <div class="col-12 col-md-6">
+          <label class="form-label" for="{{ form.party_name.id_for_label }}">Select Supplier</label>
+          <input type="text" name="party_name" class="form-control" list="supplier-names" value="{{ form.party_name.value|default:'' }}" placeholder="Select or quickly add a supplier">
+          <datalist id="supplier-names">
+            {% for supplier in supplier_names %}<option value="{{ supplier }}"></option>{% endfor %}
+          </datalist>
+        </div>
+        <div class="col-12 col-md-6 d-flex align-items-end">
+          <button type="button" class="btn btn-outline-primary w-100" onclick="document.querySelector('[name=party_name]').focus();"><i class="bi bi-building-add"></i> Quick Add Supplier</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="stock-section">
+      <h2 class="section-title">Stock Entry Details</h2>
+      <div class="stock-form-grid">
+        <div><label class="form-label" for="{{ form.qty.id_for_label }}">Quantity Received</label>{{ form.qty }}{% for e in form.qty.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
+        <div><label class="form-label">Unit</label><input id="stock-unit" class="form-control" value="" readonly></div>
+        <div><label class="form-label" for="{{ form.purchase_price.id_for_label }}">Purchase Price (₹)</label>{{ form.purchase_price }}</div>
+        <div><label class="form-label" for="{{ form.purchase_date.id_for_label }}">Purchase Date</label>{{ form.purchase_date }}</div>
+        <div><label class="form-label" for="{{ form.invoice_number.id_for_label }}">Supplier Invoice Number</label>{{ form.invoice_number }}</div>
+        <div><label class="form-label" for="{{ form.reference.id_for_label }}">Reference Number</label>{{ form.reference }}</div>
+        <div><label class="form-label" for="{{ form.batch_number.id_for_label }}">Batch Number</label>{{ form.batch_number }}</div>
+        <div><label class="form-label" for="{{ form.manufacturing_date.id_for_label }}">Manufacturing Date</label>{{ form.manufacturing_date }}</div>
+        <div><label class="form-label" for="{{ form.expiry_date.id_for_label }}">Expiry Date</label>{{ form.expiry_date }}</div>
+        <div class="stock-grid-wide"><label class="form-label" for="{{ form.supporting_document.id_for_label }}">Supporting Document</label>{{ form.supporting_document }}</div>
+        <div class="stock-grid-wide"><label class="form-label" for="{{ form.notes.id_for_label }}">Notes / Description</label>{{ form.notes }}</div>
+      </div>
+    </div>
+    <button type="submit" class="btn btn-primary stock-save-button"><i class="bi bi-box-arrow-in-down"></i> Save Stock In Entry</button>
+
+    {% else %}
+    <div class="stock-mode-tabs" role="tablist">
+      <button type="button" class="stock-mode-tab active">Existing Product</button>
+    </div>
+    <div class="stock-section">
+      <h2 class="section-title">Product Selection</h2>
+      <div class="row g-3">
+        <div class="col-12">
+          <label class="form-label" for="stock-product-search">Product Search</label>
+          <input id="stock-product-search" class="form-control" type="search" placeholder="Search by product name or SKU">
+        </div>
+        <div class="col-12">
+          <label class="form-label" for="{{ form.product.id_for_label }}">Product</label>
+          <select class="form-select" name="product" id="{{ form.product.id_for_label }}" required>
+            <option value="">Select a product</option>
+            {% for p in form.product.field.queryset.all %}
+            <option value="{{ p.pk }}" data-sku="{{ p.sku }}" data-category="{{ p.category }}" data-unit="{{ p.unit }}" data-stock="{{ p.stock|num }}" data-tax="{{ p.tax_rate|num }}" {% if form.product.value == p.pk or form.product.value|stringformat:'s' == p.pk|stringformat:'s' %}selected{% endif %}>{{ p.name }} ({{ p.sku }})</option>
+            {% endfor %}
+          </select>
+          {% for e in form.product.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+        </div>
+      </div>
+      <div class="stock-product-summary" id="stock-product-summary">Select a product to view available quantity.</div>
+    </div>
+    <div class="stock-section">
+      <h2 class="section-title">Stock Removal Details</h2>
+      <div class="stock-form-grid">
+        <div><label class="form-label">Available Quantity</label><input id="stock-available" class="form-control" value="" readonly></div>
+        <div><label class="form-label" for="{{ form.qty.id_for_label }}">Quantity to Remove</label>{{ form.qty }}{% for e in form.qty.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
+        <div><label class="form-label">Unit</label><input id="stock-unit" class="form-control" value="" readonly></div>
+        <div><label class="form-label" for="{{ form.reason.id_for_label }}">Stock-Out Reason</label>{{ form.reason }}</div>
+        <div><label class="form-label" for="{{ form.transaction_date.id_for_label }}">Transaction Date</label>{{ form.transaction_date }}</div>
+        <div><label class="form-label" for="{{ form.reference.id_for_label }}">Reference Number</label>{{ form.reference }}</div>
+        <div class="stock-grid-wide"><label class="form-label" for="{{ form.notes.id_for_label }}">Notes / Reason Summary</label>{{ form.notes }}</div>
+      </div>
+    </div>
+    <button type="submit" class="btn btn-danger stock-save-button"><i class="bi bi-box-arrow-up"></i> Confirm Stock Out</button>
+    {% endif %}
+  </form>
+
+  <aside class="panel stock-history-card">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <h2 class="section-title m-0">{% if mode == 'in' %}Recent Stock In Entries{% else %}Recent Stock Out History{% endif %}</h2>
+      <a class="small text-decoration-none fw-semibold" href="{% url 'stock_movement_list' %}?type={% if mode == 'in' %}in{% else %}out{% endif %}">View Full Register &rarr;</a>
+    </div>
+    <div class="stock-history-scroll">
+      <table class="table table-sm align-middle mb-0">
+        <thead><tr><th>CODE</th><th>PRODUCT</th><th>{% if mode == 'in' %}ADDED{% else %}REMOVED{% endif %}</th><th>BALANCE</th></tr></thead>
+        <tbody>
+          {% for m in recent %}
+          <tr>
+            <td class="num">{{ m.product.sku }}</td>
+            <td><strong>{{ m.product.name }}</strong></td>
+            <td class="{% if mode == 'in' %}text-success{% else %}text-danger{% endif %} num">{% if mode == 'in' %}+{{ m.qty_added|num }}{% else %}-{{ m.qty_removed|num }}{% endif %}</td>
+            <td class="num">{{ m.new_balance|num }} {{ m.product.unit }}</td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="4" class="text-center text-muted py-4">No entries recorded yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </aside>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  var select = document.querySelector('select[name="product"]');
+  var search = document.getElementById("stock-product-search");
+  var summary = document.getElementById("stock-product-summary");
+  var unit = document.getElementById("stock-unit");
+  var available = document.getElementById("stock-available");
+  if (!select) return;
+
+  function updateSummary() {
+    var option = select.options[select.selectedIndex];
+    if (!option || !option.value) {
+      if (summary) summary.textContent = "Select a product to view its inventory details.";
+      if (unit) unit.value = "";
+      if (available) available.value = "";
+      return;
+    }
+    var parts = (option.textContent || "").split(" — ");
+    var data = option.dataset;
+    if (summary) summary.textContent = parts[0] + " · SKU " + (data.sku || "") + " · " + (data.category || "Uncategorised") + " · Stock " + (data.stock || "0") + " " + (data.unit || "") + " · GST " + (data.tax || "0") + "%";
+    if (unit) unit.value = data.unit || "";
+    if (available) available.value = (data.stock || "0") + " " + (data.unit || "");
+  }
+
+  Array.prototype.forEach.call(select.options, function (option) {
+    if (!option.value) return;
+    var match = (option.textContent || "").match(/^([^(]+)\(([^)]+)\)/);
+    option.dataset.sku = match ? match[2] : "";
+  });
+
+  if (search) {
+    search.addEventListener("input", function () {
+      var term = search.value.trim().toLowerCase();
+      Array.prototype.forEach.call(select.options, function (option) {
+        if (!option.value) return;
+        option.hidden = term && !(option.textContent || "").toLowerCase().includes(term);
+      });
+    });
+  }
+  select.addEventListener("change", updateSummary);
+  updateSummary();
+})();
+</script>
 {% endblock %}

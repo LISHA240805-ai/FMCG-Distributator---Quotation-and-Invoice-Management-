@@ -1,5 +1,5 @@
 // Service worker: makes the app installable, caches app shell & static assets, and serves offline fallback.
-const VERSION = "v3";
+const VERSION = "v5";
 const STATIC_CACHE = "fmcg-billing-static-" + VERSION;
 const OFFLINE_URL = "/offline/";
 

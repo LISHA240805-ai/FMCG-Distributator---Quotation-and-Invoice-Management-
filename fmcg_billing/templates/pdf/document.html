@@ -16,7 +16,7 @@ td { padding: 6px; border-bottom: 1px solid #E2E8F0; vertical-align: top; }
 <body>
 <table><tr>
   <td style="border:0;width:60%">
-    <h1>{{ COMPANY.name }}</h1>
+    <h1>{{ COMPANY.name|title }}</h1>
     <div class="muted">
       {{ COMPANY.address }}<br>
       Phone: {{ COMPANY.phone }}{% if COMPANY.email %} | {{ COMPANY.email }}{% endif %}<br>

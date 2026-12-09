@@ -35,6 +35,7 @@
         <option value="">All statuses</option>
         <option value="low" {% if status == 'low' %}selected{% endif %}>Low stock</option>
         <option value="out" {% if status == 'out' %}selected{% endif %}>Out of stock</option>
+        <option value="expiry" {% if status == 'expiry' %}selected{% endif %}>Expiring within 30 days</option>
       </select>
     </div>
     <div class="col-12 col-md-2 d-grid"><button class="btn btn-primary">Filter</button></div>
@@ -68,7 +69,7 @@
           <td class="text-end num">₹{{ p.stock_value|inr }}</td>
           <td class="text-end">
             <a class="btn btn-outline-success btn-sm" href="{% url 'stock_in' %}?product={{ p.pk }}">+ In</a>
-            <a class="btn btn-outline-secondary btn-sm" href="{% url 'stock_out' %}?product={{ p.pk }}">- Out</a>
+            <a class="btn btn-primary btn-sm" href="{% url 'stock_out' %}?product={{ p.pk }}">- Out</a>
           </td>
         </tr>
         {% empty %}
@@ -95,7 +96,7 @@
     </div>
     <div class="d-flex gap-2 mt-2 pt-2 border-top">
       <a class="btn btn-outline-success btn-sm flex-fill" href="{% url 'stock_in' %}?product={{ p.pk }}">+ Stock In</a>
-      <a class="btn btn-outline-secondary btn-sm flex-fill" href="{% url 'stock_out' %}?product={{ p.pk }}">- Stock Out</a>
+      <a class="btn btn-primary btn-sm flex-fill" href="{% url 'stock_out' %}?product={{ p.pk }}">- Stock Out</a>
     </div>
   </div>
   {% empty %}

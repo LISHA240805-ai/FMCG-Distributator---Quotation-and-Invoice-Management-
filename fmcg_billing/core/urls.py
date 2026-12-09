@@ -1,5 +1,6 @@
 from django.contrib.auth import views as auth_views
 from django.urls import path
+from django.views.generic.base import RedirectView
 
 from . import views as v
 from .forms import StyledPasswordResetForm, StyledSetPasswordForm
@@ -50,6 +51,7 @@ urlpatterns = [
 
     # Profile
     path("profile/", v.profile_view, name="profile"),
+    path("profile/theme/", RedirectView.as_view(pattern_name="profile", permanent=False), name="theme_settings"),
     path("profile/sessions/<int:pk>/revoke/", v.session_revoke_view, name="session_revoke"),
 
     # Customers
@@ -102,13 +104,11 @@ urlpatterns = [
     path("outstanding/", v.outstanding_list, name="outstanding_list"),
     path("reports/", v.reports_view, name="reports"),
     path("reports/export/", v.reports_export, name="reports_export"),
+    path("audit-logs/", v.audit_log_list, name="audit_log_list"),
 
-    # Administration
+    # Distributor business configuration
     path("users/", v.user_list, name="user_list"),
     path("users/new/", v.user_form, name="user_new"),
-    path("users/<int:pk>/edit/", v.user_form, name="user_edit"),
-    path("users/<int:pk>/toggle/", v.user_toggle, name="user_toggle"),
-    path("audit-logs/", v.audit_log_list, name="audit_log_list"),
-    path("business-profile/", v.business_settings_view, {"mode": "profile"}, name="business_profile"),
-    path("settings/", v.business_settings_view, {"mode": "settings"}, name="business_settings"),
+    path("business-profile/", RedirectView.as_view(pattern_name="profile", permanent=False), name="business_profile"),
+    path("settings/", RedirectView.as_view(pattern_name="profile", permanent=False), name="business_settings"),
 ]

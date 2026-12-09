@@ -27,7 +27,13 @@
     {% endfor %}
 
     <div class="auth-section-title">1. Business Details</div>
-    <div class="row g-2 mb-3">
+    <div class="row g-2 mb-3" data-password-tools>
+      <div class="col-12">
+        <div class="d-flex flex-wrap gap-2 mb-1">
+          <button type="button" class="btn btn-outline-primary btn-sm" data-password-generate><i class="bi bi-stars"></i> Generate strong password</button>
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-password-copy><i class="bi bi-copy"></i> Copy password</button>
+        </div>
+      </div>
       <div class="col-12 col-md-7">
         <label class="form-label" for="{{ form.business_name.id_for_label }}">{{ form.business_name.label }} *</label>
         {{ form.business_name }}

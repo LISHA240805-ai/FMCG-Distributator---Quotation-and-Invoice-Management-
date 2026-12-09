@@ -26,10 +26,9 @@ PRODUCTS = [
 
 
 class Command(BaseCommand):
-    help = "Load demo customers and products. Use --users to also create demo logins."
+    help = "Load demo customers and products. Demo accounts are never created."
 
     def add_arguments(self, parser):
-        parser.add_argument("--users", action="store_true", help="Create demo users admin/admin12345 and staff/staff12345")
 
     def handle(self, *args, **opts):
         BusinessSettings.get_solo()
@@ -70,10 +69,3 @@ class Command(BaseCommand):
                 p.save(update_fields=changed)
         self.stdout.write(self.style.SUCCESS(f"{Customer.objects.count()} customers, {Product.objects.count()} products ready."))
 
-        if opts["users"]:
-            User = get_user_model()
-            if not User.objects.filter(username="admin").exists():
-                User.objects.create_superuser("admin", "admin@example.com", "admin12345")
-            if not User.objects.filter(username="staff").exists():
-                User.objects.create_user("staff", password="staff12345", is_staff=False)
-            self.stdout.write(self.style.WARNING("Demo logins: admin / admin12345 and staff / staff12345. Change them before real use."))

@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import datetime, timedelta
 from decimal import Decimal
 
 from django.conf import settings
@@ -48,9 +48,14 @@ def log_audit(actor, action, summary, target_type="", target_id="", before_data=
     )
 
 
-def total_outstanding():
-    total = Invoice.objects.filter(is_cancelled=False).aggregate(t=Sum("total"))["t"] or ZERO
-    paid = Payment.objects.filter(invoice__is_cancelled=False, is_reversed=False).aggregate(t=Sum("amount"))["t"] or ZERO
+def total_outstanding(user=None):
+    invoice_qs = Invoice.objects.filter(is_cancelled=False)
+    payment_qs = Payment.objects.filter(invoice__is_cancelled=False, is_reversed=False)
+    if user is not None:
+        invoice_qs = invoice_qs.filter(created_by=user)
+        payment_qs = payment_qs.filter(created_by=user)
+    total = invoice_qs.aggregate(t=Sum("total"))["t"] or ZERO
+    paid = payment_qs.aggregate(t=Sum("amount"))["t"] or ZERO
     return q2(total - paid)
 
 
@@ -317,7 +322,8 @@ def cancel_invoice(invoice_pk, reason, user=None):
 
 
 @transaction.atomic
-def stock_in(product_pk, qty, batch_number="", expiry_date=None, reference="", party_name="", notes="", user=None):
+def stock_in(product_pk, qty, batch_number="", expiry_date=None, reference="", party_name="", notes="", user=None,
+             purchase_price=None, purchase_date=None, invoice_number="", manufacturing_date=None, supporting_document=None):
     qty = q2(qty)
     if qty <= 0:
         raise BusinessError("Quantity must be greater than zero.")
@@ -329,6 +335,9 @@ def stock_in(product_pk, qty, batch_number="", expiry_date=None, reference="", p
     if batch_number:
         product.batch_number = batch_number
         update_fields.append("batch_number")
+    if purchase_price is not None:
+        product.purchase_price = q2(purchase_price)
+        update_fields.append("purchase_price")
     if expiry_date:
         product.expiry_date = expiry_date
         update_fields.append("expiry_date")
@@ -347,6 +356,11 @@ def stock_in(product_pk, qty, batch_number="", expiry_date=None, reference="", p
         reason="Stock purchase / inward",
         notes=notes,
         created_by=user,
+        purchase_price=q2(purchase_price) if purchase_price is not None else ZERO,
+        purchase_date=purchase_date,
+        invoice_number=invoice_number,
+        manufacturing_date=manufacturing_date,
+        supporting_document=supporting_document,
     )
     log_audit(
         user,
@@ -359,7 +373,7 @@ def stock_in(product_pk, qty, batch_number="", expiry_date=None, reference="", p
 
 
 @transaction.atomic
-def stock_out(product_pk, qty, reason="", reference="", party_name="", notes="", user=None):
+def stock_out(product_pk, qty, reason="", reference="", party_name="", notes="", user=None, transaction_date=None):
     qty = q2(qty)
     if qty <= 0:
         raise BusinessError("Quantity must be greater than zero.")
@@ -387,6 +401,9 @@ def stock_out(product_pk, qty, reason="", reference="", party_name="", notes="",
         notes=notes,
         created_by=user,
     )
+    if transaction_date:
+        mv.created_at = timezone.make_aware(datetime.combine(transaction_date, datetime.min.time()))
+        mv.save(update_fields=["created_at"])
     log_audit(
         user,
         "stock_out",

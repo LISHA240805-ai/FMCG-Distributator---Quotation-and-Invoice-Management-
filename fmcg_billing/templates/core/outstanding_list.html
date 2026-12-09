@@ -8,7 +8,10 @@
     <h1 class="page-title">Outstanding Balances &amp; Ageing</h1>
     <p class="page-subtitle">Bill-wise ageing breakdown, customer-wise dues, and payment reminder actions.</p>
   </div>
-  <a class="btn btn-primary" href="{% url 'payment_create' %}"><i class="bi bi-cash-coin"></i> Record Payment</a>
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-primary" href="{% url 'outstanding_list' %}"><i class="bi bi-clock-history"></i> Outstanding &amp; Ageing</a>
+    <a class="btn btn-primary" href="{% url 'payment_create' %}"><i class="bi bi-cash-coin"></i> Record Payment</a>
+  </div>
 </div>
 
 <div class="row g-2 mb-3">

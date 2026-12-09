@@ -27,7 +27,7 @@
 
       <dl class="detail-list mb-0">
         <dt>Email</dt><dd>{{ user.email|default:"—" }}</dd>
-        <dt>Employee / Distributor ID</dt><dd>{{ profile.employee_id|default:"—" }}</dd>
+        <dt>Distributor ID</dt><dd>{{ profile.employee_id|default:"—" }}</dd>
         {% if dist %}
           <dt>Distributor Business</dt><dd>{{ dist.business_name }} ({{ dist.distributor_id }})</dd>
           <dt>GSTIN</dt><dd>{{ dist.gstin|default:"Unregistered" }}</dd>
@@ -60,9 +60,16 @@
 
     <div class="panel mb-3">
       <h2 class="section-title">Change Password</h2>
-      <form method="post">
+      <form method="post" data-password-tools>
         {% csrf_token %}
         <input type="hidden" name="form_type" value="password">
+        <div class="d-flex flex-wrap gap-2 mb-2">
+          <button type="button" class="btn btn-outline-primary btn-sm" data-password-generate><i class="bi bi-stars"></i> Generate strong password</button>
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-password-copy><i class="bi bi-copy"></i> Copy password</button>
+        </div>
+        <div class="progress mb-1" style="height: 6px;"><div class="progress-bar" data-password-strength></div></div>
+        <div data-password-strength-text class="small text-muted">Minimum 12 characters with uppercase, lowercase, numbers, and symbols.</div>
+        <div data-password-match></div>
         <div class="row g-2">
           {% for field in pwform %}
           <div class="col-12 {% if field.name != 'old_password' %}col-md-6{% endif %}">
