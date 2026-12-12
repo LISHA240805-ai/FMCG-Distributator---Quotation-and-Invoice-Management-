@@ -1,97 +1,124 @@
 {% load ui %}<!doctype html>
-<html><head><meta charset="utf-8">
-<style>
-@page { size: A4; margin: 1.5cm 1.4cm; }
-body { font-family: Helvetica, Arial, sans-serif; font-size: 9.5pt; color: #0F172A; background: #FFFFFF; }
-h1 { font-size: 18pt; color: #12304A; margin: 0 0 3px 0; }
-.muted { color: #64748B; }
-table { width: 100%; border-collapse: collapse; }
-th { background: #12304A; color: #FFFFFF; text-align: left; padding: 6px; font-size: 8.5pt; }
-td { padding: 6px; border-bottom: 1px solid #E2E8F0; vertical-align: top; }
-.r { text-align: right; }
-.tot td { border: 0; padding: 3px 6px; }
-.grand td { font-size: 11.5pt; font-weight: bold; border-top: 2px solid #0891B2; color: #12304A; }
-.box { border: 1px solid #E2E8F0; border-left: 3px solid #14B8A6; padding: 8px; background: #EFF6FF; }
-</style></head>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+    @page { size: A4; margin: 1.25cm 1.2cm 1.35cm 1.2cm; }
+    body { font-family: Helvetica, Arial, sans-serif; font-size: 8.5pt; line-height: 1.35; color: #172B3A; }
+    table { width: 100%; }
+    .header { margin-bottom: 14px; }
+    .header td { border: 0; padding: 0; vertical-align: top; }
+    .company { width: 58%; padding-right: 12px !important; }
+    .document-meta { width: 42%; text-align: right; }
+    .company-name { color: #12304A; font-size: 18pt; font-weight: bold; line-height: 1.15; margin: 0 0 5px; }
+    .document-title { color: #07859A; font-size: 15pt; font-weight: bold; margin: 0 0 5px; }
+    .muted { color: #647786; }
+    .company-details { font-size: 8pt; line-height: 1.5; }
+    .meta-row { padding: 1px 0; }
+    .meta-label { color: #647786; }
+    .section-label { font-size: 7.2pt; text-transform: uppercase; letter-spacing: .6px; color: #587182; font-weight: bold; margin-bottom: 4px; }
+    .party-box { background: #F1F6F8; border: 1px solid #D7E3E8; border-left: 3px solid #14A3A8; padding: 8px 10px; margin: 0 0 12px; }
+    .party-name { color: #12304A; font-size: 9pt; font-weight: bold; margin-bottom: 2px; }
+    .items { font-size: 7.2pt; }
+    .items thead { display: table-header-group; }
+    .items th { background: #12304A; color: #FFFFFF; font-weight: bold; text-align: left; padding: 6px 4px; border: 0; }
+    .items td { padding: 6px 4px; vertical-align: top; border-bottom: 1px solid #DCE5E9; word-wrap: break-word; }
+    .items tbody tr:nth-child(even) { background: #F7FAFB; }
+    .col-num { width: 4%; }
+    .col-item { width: 27%; }
+    .col-hsn { width: 9%; }
+    .col-qty { width: 12%; }
+    .col-rate { width: 15%; }
+    .col-disc { width: 10%; }
+    .col-gst { width: 9%; }
+    .col-amount { width: 14%; }
+    .numeric { text-align: right !important; }
+    .nowrap { white-space: nowrap; }
+    .item-name { color: #172B3A; font-weight: bold; }
+    .item-sub { color: #718493; font-size: 6.8pt; }
+    .after-table { margin-top: 12px; }
+    .after-table td { border: 0; padding: 0; vertical-align: top; }
+    .amount-words { width: 55%; padding: 2px 14px 0 2px !important; font-size: 8pt; }
+    .totals-wrap { width: 45%; }
+    .totals { width: 100%; font-size: 8pt; }
+    .totals td { padding: 3px 5px; border-bottom: 1px solid #E6ECEF; }
+    .totals td:last-child { text-align: right; white-space: nowrap; }
+    .totals .total-row td { padding-top: 6px; padding-bottom: 6px; border-top: 2px solid #0796A6; border-bottom: 2px solid #0796A6; color: #12304A; font-size: 10.5pt; font-weight: bold; }
+    .totals .balance-row td { font-weight: bold; color: #12304A; }
+    .terms { margin-top: 11px; padding-top: 7px; border-top: 1px solid #DCE5E9; font-size: 7.6pt; }
+    .notes { margin-top: 6px; font-size: 7.6pt; }
+    .footer { margin-top: 18px; padding-top: 6px; border-top: 1px solid #DCE5E9; color: #718493; font-size: 7pt; }
+  </style>
+</head>
 <body>
-<table><tr>
-  <td style="border:0;width:60%">
-    <h1>{{ COMPANY.name|title }}</h1>
-    <div class="muted">
-      {{ COMPANY.address }}<br>
-      Phone: {{ COMPANY.phone }}{% if COMPANY.email %} | {{ COMPANY.email }}{% endif %}<br>
-      GSTIN: {{ COMPANY.gstin }} | State: {{ COMPANY.state }}
-    </div>
-  </td>
-  <td style="border:0" class="r">
-    <div style="font-size:15pt;font-weight:bold;color:#0891B2">{{ title }}</div>
-    <div>No: <b>{{ doc.number }}</b></div>
-    <div>Date: {{ doc.date|date:"d M Y" }}</div>
-    <div>{{ date_label }}: {{ date_value|date:"d M Y" }}</div>
-    <div>Place of Supply: {{ doc.place_of_supply|default:doc.customer.state|default:COMPANY.state }}</div>
-  </td>
-</tr></table>
-<br>
-<div class="box">
-  <b>Bill to / Party Details</b><br>
-  <b>{{ doc.customer.name }}</b><br>
-  {% if doc.customer.address %}{{ doc.customer.address|linebreaksbr }}<br>{% endif %}
-  {% if doc.customer.phone %}Phone: {{ doc.customer.phone }} {% endif %}
-  {% if doc.customer.gstin %}| GSTIN: {{ doc.customer.gstin }}{% endif %}
-</div>
-<br>
-<table>
-  <thead>
+  <table class="header">
     <tr>
-      <th>#</th>
-      <th>Item &amp; SKU</th>
-      <th>HSN</th>
-      <th class="r">Qty</th>
-      <th class="r">Rate</th>
-      <th class="r">Disc %</th>
-      <th class="r">GST %</th>
-      <th class="r">Amount</th>
+      <td class="company">
+        <div class="company-name">{{ COMPANY.name|title }}</div>
+        <div class="company-details muted">
+          {{ COMPANY.address|linebreaksbr }}<br>
+          {% if COMPANY.phone %}Phone: {{ COMPANY.phone }}{% endif %}{% if COMPANY.email %}{% if COMPANY.phone %} &nbsp;|&nbsp; {% endif %}Email: {{ COMPANY.email }}{% endif %}<br>
+          {% if COMPANY.gstin %}GSTIN: {{ COMPANY.gstin }}{% endif %}{% if COMPANY.state %}{% if COMPANY.gstin %} &nbsp;|&nbsp; {% endif %}State: {{ COMPANY.state }}{% endif %}
+        </div>
+      </td>
+      <td class="document-meta">
+        <div class="document-title">{{ title }}</div>
+        <div class="meta-row"><span class="meta-label">No.</span> <b>{{ doc.number }}</b></div>
+        <div class="meta-row"><span class="meta-label">Date</span> &nbsp;{{ doc.date|date:"d M Y" }}</div>
+        <div class="meta-row"><span class="meta-label">{{ date_label }}</span> &nbsp;{{ date_value|date:"d M Y" }}</div>
+        <div class="meta-row"><span class="meta-label">Place of supply</span><br>{{ doc.place_of_supply|default:doc.customer.state|default:COMPANY.state }}</div>
+      </td>
     </tr>
-  </thead>
-  <tbody>
-  {% for i in items %}
-    <tr>
-      <td>{{ forloop.counter }}</td>
-      <td>{{ i.product.name }}<br><span class="muted">{{ i.product.sku }}{% if i.free_qty > 0 %} (+{{ i.free_qty|num }} free){% endif %}</span></td>
-      <td>{{ i.hsn_code|default:i.product.hsn_code|default:"-" }}</td>
-      <td class="r">{{ i.qty|num }} {{ i.product.unit }}</td>
-      <td class="r">Rs. {{ i.price|inr }}</td>
-      <td class="r">{{ i.line_discount_pct|num }}%</td>
-      <td class="r">{{ i.tax_rate|num }}%</td>
-      <td class="r">Rs. {{ i.amount|inr }}</td>
-    </tr>
-  {% endfor %}
-  </tbody>
-</table>
-<br>
-<table class="tot" style="width:55%;margin-left:45%">
-  <tr><td>Subtotal</td><td class="r">Rs. {{ doc.subtotal|inr }}</td></tr>
-  <tr><td>Discount ({{ doc.discount_pct|num }}%)</td><td class="r">- Rs. {{ doc.discount_amount|inr }}</td></tr>
-  <tr><td>Taxable Value</td><td class="r">Rs. {{ doc.taxable_value|inr }}</td></tr>
-  {% if doc.is_interstate %}
-    <tr><td>IGST</td><td class="r">Rs. {{ doc.igst_amount|inr }}</td></tr>
-  {% else %}
-    <tr><td>CGST</td><td class="r">Rs. {{ doc.cgst_amount|inr }}</td></tr>
-    <tr><td>SGST</td><td class="r">Rs. {{ doc.sgst_amount|inr }}</td></tr>
-  {% endif %}
-  <tr class="grand"><td>Grand Total</td><td class="r">Rs. {{ doc.total|inr }}</td></tr>
-  {% if invoice %}
-    <tr><td>Paid</td><td class="r">Rs. {{ doc.paid_amount|inr }}</td></tr>
-    <tr><td><b>Balance due</b></td><td class="r"><b>Rs. {{ doc.balance|inr }}</b></td></tr>
-  {% endif %}
-</table>
-<p style="margin-top:12px"><b>Amount in words:</b> {{ doc.amount_in_words }}</p>
-{% if doc.payment_terms or doc.delivery_conditions %}
-<p class="muted">
-  {% if doc.payment_terms %}Payment terms: {{ doc.payment_terms }}. {% endif %}
-  {% if doc.delivery_conditions %}Delivery: {{ doc.delivery_conditions }}.{% endif %}
-</p>
-{% endif %}
-{% if doc.notes %}<p class="muted">Notes: {{ doc.notes }}</p>{% endif %}
-<p class="muted" style="margin-top:24px">{% if invoice %}{{ COMPANY.invoice_terms }}{% else %}{{ COMPANY.quotation_terms }}{% endif %}</p>
-</body></html>
+  </table>
+
+  <div class="party-box">
+    <div class="section-label">Bill to / Party details</div>
+    <div class="party-name">{{ doc.customer.name }}</div>
+    {% if doc.customer.address %}<div>{{ doc.customer.address|linebreaksbr }}</div>{% endif %}
+    {% if doc.customer.phone or doc.customer.gstin %}<div class="muted">{% if doc.customer.phone %}Phone: {{ doc.customer.phone }}{% endif %}{% if doc.customer.gstin %}{% if doc.customer.phone %} &nbsp;|&nbsp; {% endif %}GSTIN: {{ doc.customer.gstin }}{% endif %}</div>{% endif %}
+  </div>
+
+  <table class="items">
+    <thead><tr>
+      <th class="col-num">#</th><th class="col-item">Item / SKU</th><th class="col-hsn">HSN</th>
+      <th class="col-qty numeric">Qty</th><th class="col-rate numeric">Rate</th>
+      <th class="col-disc numeric">Disc %</th><th class="col-gst numeric">GST %</th><th class="col-amount numeric">Amount</th>
+    </tr></thead>
+    <tbody>
+    {% for i in items %}
+      <tr>
+        <td>{{ forloop.counter }}</td>
+        <td><div class="item-name">{{ i.product.name }}</div><div class="item-sub">{{ i.product.sku }}{% if i.free_qty > 0 %} &nbsp;(+{{ i.free_qty|num }} free){% endif %}</div></td>
+        <td>{{ i.hsn_code|default:i.product.hsn_code|default:"-" }}</td>
+        <td class="numeric">{{ i.qty|num }} {{ i.product.unit }}</td>
+        <td class="numeric nowrap">Rs. {{ i.price|inr }}</td>
+        <td class="numeric nowrap">{{ i.line_discount_pct|num }}%</td>
+        <td class="numeric nowrap">{{ i.tax_rate|num }}%</td>
+        <td class="numeric nowrap">Rs. {{ i.amount|inr }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+
+  <table class="after-table"><tr>
+    <td class="amount-words"><div class="section-label">Amount in words</div>{{ doc.amount_in_words }}</td>
+    <td class="totals-wrap"><table class="totals">
+      <tr><td>Subtotal</td><td>Rs. {{ doc.subtotal|inr }}</td></tr>
+      <tr><td>Discount ({{ doc.discount_pct|num }}%)</td><td>- Rs. {{ doc.discount_amount|inr }}</td></tr>
+      <tr><td>Taxable value</td><td>Rs. {{ doc.taxable_value|inr }}</td></tr>
+      {% if doc.is_interstate %}<tr><td>IGST</td><td>Rs. {{ doc.igst_amount|inr }}</td></tr>
+      {% else %}<tr><td>CGST</td><td>Rs. {{ doc.cgst_amount|inr }}</td></tr><tr><td>SGST</td><td>Rs. {{ doc.sgst_amount|inr }}</td></tr>{% endif %}
+      <tr class="total-row"><td>{% if invoice %}Grand total{% else %}Quotation total{% endif %}</td><td>Rs. {{ doc.total|inr }}</td></tr>
+      {% if invoice %}<tr><td>Paid</td><td>Rs. {{ doc.paid_amount|inr }}</td></tr><tr class="balance-row"><td>Balance due</td><td>Rs. {{ doc.balance|inr }}</td></tr>{% endif %}
+    </table></td>
+  </tr></table>
+
+  {% if doc.payment_terms or doc.delivery_conditions %}<div class="terms">
+    {% if doc.payment_terms %}<b>Payment terms:</b> {{ doc.payment_terms }}. &nbsp;{% endif %}
+    {% if doc.delivery_conditions %}<b>Delivery:</b> {{ doc.delivery_conditions }}.{% endif %}
+  </div>{% endif %}
+  {% if doc.notes %}<div class="notes"><b>Notes:</b> {{ doc.notes|linebreaksbr }}</div>{% endif %}
+  {% if not invoice and doc.terms_and_conditions %}<div class="terms"><b>Terms and conditions:</b> {{ doc.terms_and_conditions|linebreaksbr }}</div>{% endif %}
+  <div class="footer">{% if invoice %}{{ COMPANY.invoice_terms }}{% else %}{{ COMPANY.quotation_terms }}{% endif %}</div>
+</body>
+</html>
