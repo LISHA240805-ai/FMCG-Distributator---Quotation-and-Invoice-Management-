@@ -19,23 +19,27 @@
     .section-label { font-size: 7.2pt; text-transform: uppercase; letter-spacing: .6px; color: #587182; font-weight: bold; margin-bottom: 4px; }
     .party-box { background: #F1F6F8; border: 1px solid #D7E3E8; border-left: 3px solid #14A3A8; padding: 8px 10px; margin: 0 0 12px; }
     .party-name { color: #12304A; font-size: 9pt; font-weight: bold; margin-bottom: 2px; }
-    .items { font-size: 7.2pt; }
+    .items { width: 100%; font-size: 7.2pt; }
     .items thead { display: table-header-group; }
-    .items th { background: #12304A; color: #FFFFFF; font-weight: bold; text-align: left; padding: 6px 4px; border: 0; }
-    .items td { padding: 6px 4px; vertical-align: top; border-bottom: 1px solid #DCE5E9; word-wrap: break-word; }
+    .items th, .items td { padding: 5px 3px; vertical-align: middle; }
+    .items th { background: #12304A; color: #FFFFFF; font-weight: bold; text-align: left; border: 0; }
+    .items td { border-bottom: 1px solid #DCE5E9; }
     .items tbody tr:nth-child(even) { background: #F7FAFB; }
-    .col-num { width: 4%; }
-    .col-item { width: 27%; }
+    /* Shared widths: 5 + 29 + 9 + 10 + 14 + 9 + 8 + 16 = 100% of printable table width. */
+    .col-number { width: 5%; }
+    .col-item { width: 29%; }
     .col-hsn { width: 9%; }
-    .col-qty { width: 12%; }
-    .col-rate { width: 15%; }
-    .col-disc { width: 10%; }
-    .col-gst { width: 9%; }
-    .col-amount { width: 14%; }
-    .numeric { text-align: right !important; }
+    .col-qty { width: 10%; }
+    .col-rate { width: 14%; }
+    .col-disc { width: 9%; }
+    .col-gst { width: 8%; }
+    .col-amount { width: 16%; }
+    .items th.center, .items td.center { text-align: center; }
+    .items th.left, .items td.left { text-align: left; }
+    .items th.right, .items td.right { text-align: right; }
     .nowrap { white-space: nowrap; }
     .item-name { color: #172B3A; font-weight: bold; }
-    .item-sub { color: #718493; font-size: 6.8pt; }
+    .item-sub { color: #718493; font-size: 6.8pt; word-wrap: break-word; }
     .after-table { margin-top: 12px; }
     .after-table td { border: 0; padding: 0; vertical-align: top; }
     .amount-words { width: 55%; padding: 2px 14px 0 2px !important; font-size: 8pt; }
@@ -80,21 +84,21 @@
 
   <table class="items">
     <thead><tr>
-      <th class="col-num">#</th><th class="col-item">Item / SKU</th><th class="col-hsn">HSN</th>
-      <th class="col-qty numeric">Qty</th><th class="col-rate numeric">Rate</th>
-      <th class="col-disc numeric">Disc %</th><th class="col-gst numeric">GST %</th><th class="col-amount numeric">Amount</th>
+      <th class="col-number center">#</th><th class="col-item left">Item / SKU</th><th class="col-hsn center">HSN</th>
+      <th class="col-qty center">Qty</th><th class="col-rate right">Rate</th>
+      <th class="col-disc center">Disc %</th><th class="col-gst center">GST %</th><th class="col-amount right">Amount</th>
     </tr></thead>
     <tbody>
     {% for i in items %}
       <tr>
-        <td>{{ forloop.counter }}</td>
-        <td><div class="item-name">{{ i.product.name }}</div><div class="item-sub">{{ i.product.sku }}{% if i.free_qty > 0 %} &nbsp;(+{{ i.free_qty|num }} free){% endif %}</div></td>
-        <td>{{ i.hsn_code|default:i.product.hsn_code|default:"-" }}</td>
-        <td class="numeric">{{ i.qty|num }} {{ i.product.unit }}</td>
-        <td class="numeric nowrap">Rs. {{ i.price|inr }}</td>
-        <td class="numeric nowrap">{{ i.line_discount_pct|num }}%</td>
-        <td class="numeric nowrap">{{ i.tax_rate|num }}%</td>
-        <td class="numeric nowrap">Rs. {{ i.amount|inr }}</td>
+        <td class="col-number center">{{ forloop.counter }}</td>
+        <td class="col-item left"><div class="item-name">{{ i.product.name }}</div><div class="item-sub">{{ i.product.sku }}{% if i.free_qty > 0 %} &nbsp;(+{{ i.free_qty|num }} free){% endif %}</div></td>
+        <td class="col-hsn center">{{ i.hsn_code|default:i.product.hsn_code|default:"-" }}</td>
+        <td class="col-qty center">{{ i.qty|num }} {{ i.product.unit }}</td>
+        <td class="col-rate right nowrap">Rs. {{ i.price|inr }}</td>
+        <td class="col-disc center nowrap">{{ i.line_discount_pct|num }}%</td>
+        <td class="col-gst center nowrap">{{ i.tax_rate|num }}%</td>
+        <td class="col-amount right nowrap">Rs. {{ i.amount|inr }}</td>
       </tr>
     {% endfor %}
     </tbody>
